@@ -1,0 +1,238 @@
+import React, { useState, useMemo } from "react";
+import { useParams, Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { useOutletContext } from "react-router-dom";
+import { getCategories } from "../services/api/categories";
+import { Button } from "../components/ui/button";
+import { Badge } from "../components/ui/badge";
+import {
+  ShoppingBag,
+  Minus,
+  Plus,
+  ChevronLeft,
+  Ruler,
+  Weight,
+  Layers,
+} from "lucide-react";
+import { addToCart } from "../lib/cartStore";
+import { formatCOP } from "../lib/formatCurrency";
+import { motion } from "framer-motion";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+export default function ProductDetail() {
+  const { slug } = useParams();
+  const { openCart } = useOutletContext();
+  const [qty, setQty] = useState(1);
+  const [selectedimage, setSelectedImage] = useState(0);
+
+  const { data: products = [], isLoading } = useQuery({
+    queryKey: ["products"],
+    queryFn: () => getCategories({ is_active: true }),
+  });
+
+  const product = useMemo(() => {
+    return products.find((p) => p.slug || p.id === slug);
+  }, [products, slug]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-accent" />
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 pt-20">
+        <h2 className="font-display text-3xl text-primary">
+          Producto no encontrado
+        </h2>
+        <Button asChild variant="outline" className="rounded-full font-body">
+          <Link to="/catalogo">
+            <ChevronLeft className="w-4 h-4 mr-1" />
+            Volver al catálogo
+          </Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const images = product.images?.lenght ? product.images : [];
+
+  const handleAdd = () => {
+    addToCart(product, qty);
+    toast.success(`${product.name} agregado al carrito`);
+    openCart();
+  };
+
+  return (
+    <div className="pt-24 pb-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Link
+          to="/catalogo"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary transition-colors font-body mb-8"
+        >
+          <ChevronLeft className="w-4 h-4" /> Catálogo
+        </Link>
+
+        <div className="grid lg:grid-cols-2 gap-12 lg:gap-16">
+          {/* Images */}
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="space-y-4"
+          >
+            <div className="aspect-[4/5] rounded-3xl overflow-hidden bg-secondary/30">
+              {images[selectedImage] ? (
+                <img
+                  src={images[selectedImage]}
+                  alt={product.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-muted-foreground/30">
+                  <span className="font-display text-6xl">✦</span>
+                </div>
+              )}
+            </div>
+            {images.length > 1 && (
+              <div className="flex gap-3">
+                {images.map((img, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setSelectedImage(i)}
+                    className={`w-20 h-20 rounded-xl overflow-hidden border-2 transition-colors ${
+                      selectedImage === i
+                        ? "border-accent"
+                        : "border-transparent"
+                    }`}
+                  >
+                    <img
+                      src={img}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </motion.div>
+
+          {/* Info */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="lg:sticky lg:top-28 lg:self-start space-y-6"
+          >
+            {product.shape && (
+              <Badge
+                variant="secondary"
+                className="font-body text-xs uppercase tracking-wider"
+              >
+                {product.shape}
+              </Badge>
+            )}
+
+            <h1 className="font-display text-4xl sm:text-5xl font-semibold text-primary leading-tight">
+              {product.name}
+            </h1>
+
+            <div className="flex items-baseline gap-3">
+              <span className="font-body text-3xl font-bold text-primary">
+                {formatCOP(product.price)}
+              </span>
+              {product.compare_at_price &&
+                product.compare_at_price > product.price && (
+                  <span className="font-body text-lg text-muted-foreground line-through">
+                    {formatCOP(product.compare_at_price)}
+                  </span>
+                )}
+            </div>
+
+            {product.description && (
+              <p className="font-body text-muted-foreground leading-relaxed">
+                {product.description}
+              </p>
+            )}
+
+            {/* Specs */}
+            <div className="grid grid-cols-3 gap-4 py-6 border-y border-border">
+              {product.dimensions && (
+                <div className="text-center space-y-1">
+                  <Ruler className="w-5 h-5 mx-auto text-accent" />
+                  <p className="text-xs text-muted-foreground font-body">
+                    Dimensiones
+                  </p>
+                  <p className="text-sm font-medium font-body">
+                    {product.dimensions}
+                  </p>
+                </div>
+              )}
+              {product.weight && (
+                <div className="text-center space-y-1">
+                  <Weight className="w-5 h-5 mx-auto text-accent" />
+                  <p className="text-xs text-muted-foreground font-body">
+                    Peso
+                  </p>
+                  <p className="text-sm font-medium font-body">
+                    {product.weight} kg
+                  </p>
+                </div>
+              )}
+              {product.material && (
+                <div className="text-center space-y-1">
+                  <Layers className="w-5 h-5 mx-auto text-accent" />
+                  <p className="text-xs text-muted-foreground font-body">
+                    Material
+                  </p>
+                  <p className="text-sm font-medium font-body">
+                    {product.material}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Add to cart */}
+            <div className="flex items-center gap-4">
+              <div className="flex items-center border border-border rounded-full">
+                <button
+                  onClick={() => setQty(Math.max(1, qty - 1))}
+                  className="w-10 h-10 flex items-center justify-center hover:bg-secondary rounded-l-full transition-colors"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className="w-10 text-center font-body font-medium">
+                  {qty}
+                </span>
+                <button
+                  onClick={() => setQty(qty + 1)}
+                  className="w-10 h-10 flex items-center justify-center hover:bg-secondary rounded-r-full transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+              <Button
+                onClick={handleAdd}
+                className="flex-1 h-12 bg-accent text-accent-foreground hover:bg-accent/90 rounded-full font-body font-semibold"
+                disabled={product.stock === 0}
+              >
+                <ShoppingBag className="w-4 h-4 mr-2" />
+                {product.stock === 0 ? "Agotado" : "Agregar al Carrito"}
+              </Button>
+            </div>
+
+            {product.stock !== undefined &&
+              product.stock > 0 &&
+              product.stock <= 5 && (
+                <p className="text-sm text-accent font-body font-medium">
+                  ¡Solo quedan {product.stock} unidades!
+                </p>
+              )}
+          </motion.div>
+        </div>
+      </div>
+    </div>
+  );
+}

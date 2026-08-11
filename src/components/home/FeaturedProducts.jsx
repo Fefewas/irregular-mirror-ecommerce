@@ -1,8 +1,8 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import ProductCard from "@/components/products/ProductCard";
+import { Button } from "../ui/button";
+import ProductCard from "../products/ProductCard";
 import { motion } from "framer-motion";
 
 export default function FeaturedProducts({ products }) {

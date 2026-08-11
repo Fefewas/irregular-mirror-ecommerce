@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { formatCOP } from '@/lib/formatCurrency';
+import { formatCOP } from '../../lib/formatCurrency';
 
 export default function ProductCard({ product, featured = false }) {
   const imageUrl = product.images?.[0];

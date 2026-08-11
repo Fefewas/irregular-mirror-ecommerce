@@ -5,16 +5,16 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
+} from "../ui/sheet";
+import { Button } from "../ui/button";
 import { Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
 import {
   getCartItems,
   updateCartItemQuantity,
   removeFromCart,
   subscribeToCart,
-} from "@/lib/cartStore";
-import { formatCOP } from "@/lib/formatCurrency";
+} from "../../lib/cartStore";
+import { formatCOP } from "../../lib/formatCurrency";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function CartDrawer({ open, onClose }) {
