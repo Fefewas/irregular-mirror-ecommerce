@@ -1,10 +1,12 @@
 import React, { useState, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { useOutletContext } from "react-router-dom";
-import { getCategories } from "../services/api/categories";
+
+import { getProducts } from "../services/api/products";
+
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
+
 import {
   ShoppingBag,
   Minus,
@@ -13,26 +15,32 @@ import {
   Ruler,
   Weight,
   Layers,
+  Loader2,
 } from "lucide-react";
+
 import { addToCart } from "../lib/cartStore";
 import { formatCOP } from "../lib/formatCurrency";
 import { motion } from "framer-motion";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 export default function ProductDetail() {
   const { slug } = useParams();
   const { openCart } = useOutletContext();
-  const [qty, setQty] = useState(1);
-  const [selectedimage, setSelectedImage] = useState(0);
 
-  const { data: products = [], isLoading } = useQuery({
+  const [qty, setQty] = useState(1);
+  const [selectedImage, setSelectedImage] = useState(0);
+
+  const {
+    data: products = [],
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["products"],
-    queryFn: () => getCategories({ is_active: true }),
+    queryFn: () => getProducts({ active: true }),
   });
 
   const product = useMemo(() => {
-    return products.find((p) => p.slug || p.id === slug);
+    return products.find((p) => p.slug === slug);
   }, [products, slug]);
 
   if (isLoading) {
@@ -43,12 +51,17 @@ export default function ProductDetail() {
     );
   }
 
-  if (!product) {
+  if (error) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 pt-20">
         <h2 className="font-display text-3xl text-primary">
-          Producto no encontrado
+          Error al cargar el producto
         </h2>
+
+        <p className="font-body text-muted-foreground">
+          No pudimos obtener la información del producto.
+        </p>
+
         <Button asChild variant="outline" className="rounded-full font-body">
           <Link to="/catalogo">
             <ChevronLeft className="w-4 h-4 mr-1" />
@@ -59,11 +72,30 @@ export default function ProductDetail() {
     );
   }
 
-  const images = product.images?.lenght ? product.images : [];
+  if (!product) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 pt-20">
+        <h2 className="font-display text-3xl text-primary">
+          Producto no encontrado
+        </h2>
+
+        <Button asChild variant="outline" className="rounded-full font-body">
+          <Link to="/catalogo">
+            <ChevronLeft className="w-4 h-4 mr-1" />
+            Volver al catálogo
+          </Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const images = Array.isArray(product.images) ? product.images : [];
 
   const handleAdd = () => {
     addToCart(product, qty);
+
     toast.success(`${product.name} agregado al carrito`);
+
     openCart();
   };
 
@@ -74,7 +106,8 @@ export default function ProductDetail() {
           to="/catalogo"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary transition-colors font-body mb-8"
         >
-          <ChevronLeft className="w-4 h-4" /> Catálogo
+          <ChevronLeft className="w-4 h-4" />
+          Catálogo
         </Link>
 
         <div className="grid lg:grid-cols-2 gap-12 lg:gap-16">
@@ -97,6 +130,7 @@ export default function ProductDetail() {
                 </div>
               )}
             </div>
+
             {images.length > 1 && (
               <div className="flex gap-3">
                 {images.map((img, i) => (
@@ -111,7 +145,7 @@ export default function ProductDetail() {
                   >
                     <img
                       src={img}
-                      alt=""
+                      alt={`${product.name} ${i + 1}`}
                       className="w-full h-full object-cover"
                     />
                   </button>
@@ -143,6 +177,7 @@ export default function ProductDetail() {
               <span className="font-body text-3xl font-bold text-primary">
                 {formatCOP(product.price)}
               </span>
+
               {product.compare_at_price &&
                 product.compare_at_price > product.price && (
                   <span className="font-body text-lg text-muted-foreground line-through">
@@ -162,31 +197,39 @@ export default function ProductDetail() {
               {product.dimensions && (
                 <div className="text-center space-y-1">
                   <Ruler className="w-5 h-5 mx-auto text-accent" />
+
                   <p className="text-xs text-muted-foreground font-body">
                     Dimensiones
                   </p>
+
                   <p className="text-sm font-medium font-body">
                     {product.dimensions}
                   </p>
                 </div>
               )}
+
               {product.weight && (
                 <div className="text-center space-y-1">
                   <Weight className="w-5 h-5 mx-auto text-accent" />
+
                   <p className="text-xs text-muted-foreground font-body">
                     Peso
                   </p>
+
                   <p className="text-sm font-medium font-body">
                     {product.weight} kg
                   </p>
                 </div>
               )}
+
               {product.material && (
                 <div className="text-center space-y-1">
                   <Layers className="w-5 h-5 mx-auto text-accent" />
+
                   <p className="text-xs text-muted-foreground font-body">
                     Material
                   </p>
+
                   <p className="text-sm font-medium font-body">
                     {product.material}
                   </p>
@@ -203,9 +246,11 @@ export default function ProductDetail() {
                 >
                   <Minus className="w-4 h-4" />
                 </button>
+
                 <span className="w-10 text-center font-body font-medium">
                   {qty}
                 </span>
+
                 <button
                   onClick={() => setQty(qty + 1)}
                   className="w-10 h-10 flex items-center justify-center hover:bg-secondary rounded-r-full transition-colors"
@@ -213,23 +258,29 @@ export default function ProductDetail() {
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
+
               <Button
                 onClick={handleAdd}
                 className="flex-1 h-12 bg-accent text-accent-foreground hover:bg-accent/90 rounded-full font-body font-semibold"
                 disabled={product.stock === 0}
               >
                 <ShoppingBag className="w-4 h-4 mr-2" />
+
                 {product.stock === 0 ? "Agotado" : "Agregar al Carrito"}
               </Button>
             </div>
 
             {product.stock !== undefined &&
               product.stock > 0 &&
-              product.stock <= 5 && (
+              (product.stock <= 5 ? (
                 <p className="text-sm text-accent font-body font-medium">
                   ¡Solo quedan {product.stock} unidades!
                 </p>
-              )}
+              ) : (
+                <p className="text-sm text-accent font-body font-medium">
+                  ¡Disponible! {product.stock} unidades.
+                </p>
+              ))}
           </motion.div>
         </div>
       </div>
