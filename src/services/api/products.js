@@ -49,6 +49,6 @@ export function updateProduct(id, data) {
 export function deleteProduct(id) {
   return apiFetch(`/products/${id}`, {
     method: 'PATCH',
-    body: JSON.stringify({ is_deleted = true})
+    body: JSON.stringify({ is_deleted: true})
   }).then((response) => response.data)
 }
