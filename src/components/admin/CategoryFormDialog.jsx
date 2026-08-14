@@ -1,0 +1,179 @@
+import React, { useState, useEffect } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "../ui/dialog";
+import { Input } from "../ui/input";
+import { Button } from "../ui/button";
+import { Label } from "../ui/label";
+import { Textarea } from "../ui/textarea";
+import { Loader2 } from "lucide-react";
+
+function slugify(text) {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+export default function CategoryFormDialog({
+  open,
+  onOpenChange,
+  category,
+  onSave,
+}) {
+  const isEdit = Boolean(category);
+  const [saving, setSaving] = useState(false);
+
+  const [form, setForm] = useState({
+    name: "",
+    slug: "",
+    description: "",
+    image_url: "",
+    display_order: 0,
+  });
+
+  useEffect(() => {
+    if (category) {
+      setForm({
+        name: category.name || "",
+        slug: category.slug || "",
+        description: category.description || "",
+        image_url: category.image_url || "",
+        display_order: category.display_order ?? 0,
+      });
+    } else {
+      setForm({
+        name: "",
+        slug: "",
+        description: "",
+        image_url: "",
+        display_order: 0,
+      });
+    }
+  }, [category, open]);
+
+  const set = (field, value) => {
+    setForm((prev) => {
+      const next = {
+        ...prev,
+        [field]: value,
+      };
+
+      if (field === "name" && !isEdit) {
+        next.slug = slugify(value);
+      }
+
+      return next;
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    setSaving(true);
+
+    try {
+      await onSave({
+        ...form,
+        display_order: Number(form.display_order) || 0,
+      });
+
+      onOpenChange(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">
+            {isEdit ? "Editar categoría" : "Nueva categoría"}
+          </DialogTitle>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <Label>Nombre *</Label>
+
+            <Input
+              required
+              value={form.name}
+              onChange={(e) => set("name", e.target.value)}
+              className="mt-1.5"
+            />
+          </div>
+
+          <div>
+            <Label>Slug *</Label>
+
+            <Input
+              required
+              value={form.slug}
+              onChange={(e) => set("slug", e.target.value)}
+              className="mt-1.5"
+            />
+          </div>
+
+          <div>
+            <Label>Descripción</Label>
+
+            <Textarea
+              value={form.description}
+              onChange={(e) => set("description", e.target.value)}
+              className="mt-1.5"
+              rows={3}
+            />
+          </div>
+
+          <div>
+            <Label>URL de imagen</Label>
+
+            <Input
+              value={form.image_url}
+              onChange={(e) => set("image_url", e.target.value)}
+              className="mt-1.5"
+              placeholder="https://..."
+            />
+          </div>
+
+          <div>
+            <Label>Orden de visualización</Label>
+
+            <Input
+              type="number"
+              min="0"
+              value={form.display_order}
+              onChange={(e) => set("display_order", e.target.value)}
+              className="mt-1.5"
+            />
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={saving}
+            >
+              Cancelar
+            </Button>
+
+            <Button type="submit" disabled={saving}>
+              {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+
+              {isEdit ? "Guardar cambios" : "Crear categoría"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
