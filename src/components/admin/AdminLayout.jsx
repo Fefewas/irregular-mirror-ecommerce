@@ -5,14 +5,14 @@ import {
   FolderTree,
   Store,
   LayoutDashboard,
-  ShoopingBag,
+  ShoppingBag,
 } from "lucide-react";
 
 const navItems = [
   { label: "Resumen", path: "/admin", icon: LayoutDashboard },
   { label: "Productos", path: "/admin/products", icon: Package },
   { label: "Categorías", path: "/admin/categories", icon: FolderTree },
-  { label: "Pedidos", path: "/admin/orders", icon: ShoopingBag },
+  { label: "Pedidos", path: "/admin/orders", icon: ShoppingBag },
 ];
 
 export default function AdminLayout() {
