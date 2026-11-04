@@ -15,7 +15,7 @@ export default function Home() {
     <>
       <HeroSection
         heroImage={
-          "https://imagenes2.eltiempo.com/files/image_414_314/uploads/2020/07/16/5f10df0cebad0.jpeg"
+          "https://qrskelpxuuoptbgrgsbv.supabase.co/storage/v1/object/public/Products/Guitar%20mirror/placeholderimage.jpg"
         }
       />
       <FeaturedProducts products={featuredProducts} />
