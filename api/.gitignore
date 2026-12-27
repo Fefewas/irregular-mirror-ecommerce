@@ -13,6 +13,7 @@ yarn-error.log*
 # Build
 dist/
 build/
+*.tsbuildinfo
 
 # Cache
 .cache/

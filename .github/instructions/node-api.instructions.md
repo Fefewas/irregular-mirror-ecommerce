@@ -1,11 +1,12 @@
 ---
 description: "Convenciones de Node.js para la API Express existente"
-applyTo: "api/**/*.js"
+applyTo: "api/**/*.{js,ts}"
 ---
 
 # Node.js en la API
 
-- Conserva CommonJS (`require` y `module.exports`) en `api/`; no migres a ESM como parte de cambios funcionales no relacionados.
+- Conserva CommonJS como formato de ejecución de `api/`. Las fuentes TypeScript pueden usar imports/exports de TypeScript si `tsconfig` sigue compilando a CommonJS.
+- No migres el formato de módulos a ESM como parte de cambios funcionales no relacionados.
 - Sigue la separación existente entre rutas, controladores, servicios, repositorios, validadores y middleware. Reutiliza esas capas en vez de duplicar lógica.
 - Usa `async`/`await` para operaciones asíncronas y propaga los errores al manejo central de Express; no ocultes fallos con valores por defecto silenciosos.
 - Reutiliza dependencias y utilidades ya presentes. No agregues paquetes o cambies el runner de pruebas sin una necesidad clara.

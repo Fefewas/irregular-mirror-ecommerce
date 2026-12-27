@@ -1,0 +1,81 @@
+import assert = require("node:assert/strict");
+import { spawnSync } from "node:child_process";
+import path = require("node:path");
+import { test } from "node:test";
+
+const apiDirectory = path.resolve(__dirname, "..");
+
+function loadEnvironment(environment: NodeJS.ProcessEnv) {
+  return spawnSync(
+    process.execPath,
+    ["-e", "require('./dist/config/env.js')"],
+    {
+      cwd: apiDirectory,
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        DOTENV_CONFIG_PATH: "/dev/null",
+        ...environment,
+      },
+    },
+  );
+}
+
+test("environment config reports a missing Supabase URL", () => {
+  const result = loadEnvironment({});
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /SUPABASE_URL/);
+});
+
+test("environment config rejects an invalid port", () => {
+  const result = loadEnvironment({
+    PORT: "invalid",
+    SUPABASE_URL: "https://example.invalid",
+    SUPABASE_SECRET_KEY: "test-only",
+  });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /PORT debe ser un puerto válido/);
+});
+
+test("environment config requires JWT and administrator credentials", () => {
+  const completeEnvironment = {
+    SUPABASE_URL: "https://example.invalid",
+    SUPABASE_SECRET_KEY: "test-only",
+    JWT_SECRET: "test-only",
+    JWT_EXPIRES_IN: "1h",
+    ADMIN_USERNAME: "test-admin",
+    ADMIN_PASSWORD: "test-only",
+  };
+
+  const requiredVariables: Array<keyof typeof completeEnvironment> = [
+    "JWT_SECRET",
+    "JWT_EXPIRES_IN",
+    "ADMIN_USERNAME",
+    "ADMIN_PASSWORD",
+  ];
+
+  for (const variable of requiredVariables) {
+    const environment = { ...completeEnvironment };
+    delete environment[variable];
+    const result = loadEnvironment(environment);
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, new RegExp(variable));
+  }
+});
+
+test("environment config rejects an invalid JWT expiration", () => {
+  const result = loadEnvironment({
+    SUPABASE_URL: "https://example.invalid",
+    SUPABASE_SECRET_KEY: "test-only",
+    JWT_SECRET: "test-only",
+    JWT_EXPIRES_IN: "never",
+    ADMIN_USERNAME: "test-admin",
+    ADMIN_PASSWORD: "test-only",
+  });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /JWT_EXPIRES_IN/);
+});

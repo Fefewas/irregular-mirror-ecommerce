@@ -1,6 +1,6 @@
 ---
 description: "Mantener documentación y ejemplos sincronizados con los cambios del proyecto"
-applyTo: "**/*.md, package.json, api/src/**/*.js, src/services/api/**/*.js"
+applyTo: "**/*.md, package.json, api/src/**/*.{js,ts}, src/services/api/**/*.{js,ts}"
 ---
 
 # Documentación del proyecto

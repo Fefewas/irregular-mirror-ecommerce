@@ -2,9 +2,9 @@
 
 Estas instrucciones aplican a este repositorio. Consulta la guía específica del área que estés modificando:
 
-- [Seguridad de la API](.github/instructions/security.instructions.md) — `api/**/*.js`
-- [Prácticas de Node.js para la API](.github/instructions/node-api.instructions.md) — `api/**/*.js`
-- [Accesibilidad web](.github/instructions/accessibility.instructions.md) — `src/**/*.{jsx,css}` e `index.html`
+- [Seguridad de la API](.github/instructions/security.instructions.md) — `api/**/*.{js,ts}`
+- [Prácticas de Node.js para la API](.github/instructions/node-api.instructions.md) — `api/**/*.{js,ts}`
+- [Accesibilidad web](.github/instructions/accessibility.instructions.md) — `src/**/*.{jsx,tsx,css}` e `index.html`
 - [Pruebas y validación](.github/instructions/testing.instructions.md) — frontend y API
 - [Tailwind CSS v4 y Vite](.github/instructions/tailwind-v4.instructions.md) — configuración de Vite y estilos/componentes del frontend
 - [Rendimiento web](.github/instructions/performance.instructions.md) — frontend
@@ -25,8 +25,8 @@ Estas instrucciones aplican a este repositorio. Consulta la guía específica de
 ## Validación
 
 - Frontend: `npm run build` y `npm run lint`.
-- API: `node --check` sobre los archivos JavaScript modificados y una comprobación apropiada de su comportamiento.
-- No hay actualmente una suite de pruebas configurada. El script `test` de la API es un placeholder que falla; no informes ese comando como una prueba ejecutada con éxito.
+- API: `npm --prefix api run typecheck` y `npm --prefix api test`; el script de pruebas compila y ejecuta los casos existentes con `node:test`.
+- Usa `node --check` para archivos JavaScript modificados cuando no queden cubiertos por la suite.
 - El lint puede reportar problemas preexistentes del frontend. Distingue esos resultados de errores introducidos por el cambio y no amplíes el alcance para corregirlos sin necesidad.
 
 Las guías de `.github/instructions/` adaptan recomendaciones de la colección comunitaria [github/awesome-copilot](https://github.com/github/awesome-copilot), no son una copia literal y están acotadas a este proyecto.

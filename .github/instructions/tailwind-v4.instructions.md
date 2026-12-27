@@ -1,6 +1,6 @@
 ---
 description: "Uso de Tailwind CSS v4 en el frontend Vite de Irregular Mirror"
-applyTo: "vite.config.js, src/**/*.{jsx,css}"
+applyTo: "vite.config.js, src/**/*.{jsx,tsx,css}"
 ---
 
 # Tailwind CSS v4 y Vite

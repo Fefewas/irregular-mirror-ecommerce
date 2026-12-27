@@ -1,0 +1,66 @@
+import "dotenv/config";
+import type { StringValue } from "ms";
+
+function requiredEnvironmentVariable(name: string): string {
+  const value = process.env[name];
+  if (!value?.trim()) {
+    throw new Error(`La variable de entorno ${name} es obligatoria.`);
+  }
+  return value;
+}
+
+function isJwtExpiration(value: string): value is StringValue {
+  return /^[1-9]\d*(?:s|m|h|d|w|y)$/i.test(value);
+}
+
+function requiredJwtExpiration(name: string): StringValue {
+  const value = requiredEnvironmentVariable(name);
+  if (!isJwtExpiration(value)) {
+    throw new Error(
+      `La variable de entorno ${name} debe usar una duración JWT como 15m, 1h o 1d.`,
+    );
+  }
+  return value;
+}
+
+const configuredPort = process.env.PORT;
+const port = configuredPort ? Number(configuredPort) : 3000;
+
+if (!Number.isInteger(port) || port < 0 || port > 65535) {
+  throw new Error("La variable de entorno PORT debe ser un puerto válido.");
+}
+
+const env = {
+  port,
+  frontendUrl: process.env.FRONTEND_URL,
+  supabase: {
+    url: requiredEnvironmentVariable("SUPABASE_URL"),
+    publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY,
+    secretKey: requiredEnvironmentVariable("SUPABASE_SECRET_KEY"),
+    jwksUrl: process.env.SUPABASE_JWKS_URL,
+  },
+  jwt: {
+    secret: requiredEnvironmentVariable("JWT_SECRET"),
+    expireTime: requiredJwtExpiration("JWT_EXPIRES_IN"),
+  },
+  admin: {
+    username: requiredEnvironmentVariable("ADMIN_USERNAME"),
+    password: requiredEnvironmentVariable("ADMIN_PASSWORD"),
+  },
+  wompi: {
+    baseUrl: process.env.WOMPI_BASE_URL,
+    publicKey: process.env.WOMPI_PUBLIC_KEY,
+    privateKey: process.env.WOMPI_PRIVATE_KEY,
+    eventsKey: process.env.WOMPI_EVENTS_KEY,
+    integrityKey: process.env.WOMPI_INTEGRITY_KEY,
+  },
+  email: {
+    host: process.env.EMAIL_HOST,
+    port: process.env.EMAIL_PORT,
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+    from: process.env.EMAIL_FROM,
+  },
+};
+
+export = env;

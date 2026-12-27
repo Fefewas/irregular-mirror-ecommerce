@@ -1,13 +1,13 @@
 ---
 description: "Criterios para probar cambios funcionales en el frontend y la API"
-applyTo: "src/**/*.{js,jsx}, api/**/*.js"
+applyTo: "src/**/*.{js,jsx,ts,tsx}, api/**/*.{js,ts}"
 ---
 
 # Pruebas y validación
 
 - Para cambios funcionales, verifica el comportamiento afectado y los casos de error o límites relevantes; no escribas pruebas que solo repitan la implementación.
 - Ejecuta los comandos existentes que cubran el cambio y reporta con precisión su resultado. No afirmes que una prueba pasó si no se ejecutó.
-- Actualmente no hay un framework de pruebas configurado en el repositorio y el script `test` de la API es un placeholder. No presupongas que `npm test` funciona ni añadas dependencias de testing sin justificarlo.
+- La API usa `node:test`; el frontend aún no tiene framework de pruebas configurado. No presupongas que existe una suite frontend ni añadas dependencias sin justificarlo.
 - Si una modificación requiere un framework nuevo, propone primero una opción que encaje con React/Vite o Node/Express y limita la incorporación a lo necesario.
 - Mantén las pruebas deterministas, independientes de credenciales reales y sin llamadas a servicios de producción.
 

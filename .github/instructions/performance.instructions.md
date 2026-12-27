@@ -1,6 +1,6 @@
 ---
 description: "Mejoras de rendimiento del frontend guiadas por mediciones"
-applyTo: "src/**/*.{js,jsx,css}, index.html, vite.config.js"
+applyTo: "src/**/*.{js,jsx,ts,tsx,css}, index.html, vite.config.js"
 ---
 
 # Rendimiento web

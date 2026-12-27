@@ -1,0 +1,185 @@
+import assert = require("node:assert/strict");
+import { once } from "node:events";
+import { test } from "node:test";
+
+process.env.SUPABASE_URL = "https://example.invalid";
+process.env.SUPABASE_SECRET_KEY = "test-only-key";
+process.env.JWT_SECRET = "test-only-secret";
+process.env.JWT_EXPIRES_IN = "1h";
+process.env.ADMIN_USERNAME = "test-admin";
+process.env.ADMIN_PASSWORD = "test-password";
+
+const jwt = require("jsonwebtoken");
+const app: typeof import("../src/app") = require("../dist/app");
+const categoryRepository: typeof import("../src/repositories/categoryRepository") =
+  require("../dist/repositories/categoryRepository");
+const productRepository: typeof import("../src/repositories/productRepository") =
+  require("../dist/repositories/productRepository");
+const categoryService: typeof import("../src/services/categoryService") =
+  require("../dist/services/categoryService");
+const productService: typeof import("../src/services/productService") =
+  require("../dist/services/productService");
+
+async function withServer(callback: (baseUrl: string) => Promise<void>) {
+  const server = app.listen(0);
+  await once(server, "listening");
+  const address = server.address();
+
+  assert.ok(address && typeof address !== "string");
+
+  try {
+    await callback(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+}
+
+test("GET /api/categories returns the service data", async () => {
+  const originalGetAll = categoryService.getAll;
+  categoryService.getAll = async () => [
+    {
+      id: "category-1",
+      name: "Espejos",
+      slug: "espejos",
+    },
+  ];
+
+  try {
+    await withServer(async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/categories`);
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        success: true,
+        data: [{ id: "category-1", name: "Espejos", slug: "espejos" }],
+      });
+    });
+  } finally {
+    categoryService.getAll = originalGetAll;
+  }
+});
+
+test("GET /api/products validates and converts filter query values", async () => {
+  const originalGetAll = productService.getAll;
+  let receivedFilters: Parameters<typeof productService.getAll>[0] | undefined;
+  productService.getAll = async (filters) => {
+    receivedFilters = filters;
+    return [];
+  };
+
+  try {
+    await withServer(async (baseUrl) => {
+      const response = await fetch(
+        `${baseUrl}/api/products?featured=true&sort=price_desc`,
+      );
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { success: true, data: [] });
+      assert.deepEqual({ ...receivedFilters }, {
+        featured: true,
+        sort: "price_desc",
+      });
+
+      const invalidResponse = await fetch(
+        `${baseUrl}/api/products?sort=unknown`,
+      );
+      assert.equal(invalidResponse.status, 400);
+      assert.equal((await invalidResponse.json()).success, false);
+    });
+  } finally {
+    productService.getAll = originalGetAll;
+  }
+});
+
+test("catalog write routes still require authorization", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/categories`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Espejos", slug: "espejos" }),
+    });
+
+    assert.equal(response.status, 401);
+  });
+});
+
+test("authorized product creation validates input and applies schema defaults", async () => {
+  const originalCreate = productService.create;
+  let receivedProduct:
+    | Parameters<typeof productService.create>[0]
+    | undefined;
+  productService.create = async (product) => {
+    receivedProduct = product;
+    return { id: "product-1", ...product };
+  };
+  const token = jwt.sign(
+    { sub: "test-admin", username: "test-admin", role: "admin" },
+    process.env.JWT_SECRET,
+  );
+
+  try {
+    await withServer(async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/products`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ name: "Espejo", price: 100 }),
+      });
+
+      assert.equal(response.status, 201);
+      assert.deepEqual(receivedProduct, {
+        name: "Espejo",
+        price: 100,
+        images: [],
+        stock: 0,
+        is_featured: false,
+        is_active: true,
+      });
+
+      const invalidResponse = await fetch(`${baseUrl}/api/products`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ name: "", price: -1 }),
+      });
+      assert.equal(invalidResponse.status, 400);
+    });
+  } finally {
+    productService.create = originalCreate;
+  }
+});
+
+test("product service reports a missing slug result", async () => {
+  const originalFindBySlug = productRepository.findBySlug;
+  productRepository.findBySlug = async () => null;
+
+  try {
+    await assert.rejects(productService.getBySlug("not-found"), {
+      message: "Producto no encontrado.",
+    });
+  } finally {
+    productRepository.findBySlug = originalFindBySlug;
+  }
+});
+
+test("category deletion uses the category repository", async () => {
+  const originalFindById = categoryRepository.findById;
+  const originalDelete = categoryRepository.delete;
+  let deletedId;
+  categoryRepository.findById = async () => ({ id: "category-1" });
+  categoryRepository.delete = async (id) => {
+    deletedId = id;
+  };
+
+  try {
+    await categoryService.delete("category-1");
+    assert.equal(deletedId, "category-1");
+  } finally {
+    categoryRepository.findById = originalFindById;
+    categoryRepository.delete = originalDelete;
+  }
+});

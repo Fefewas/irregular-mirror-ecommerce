@@ -1,6 +1,6 @@
 ---
 description: "Prácticas de seguridad adaptadas a la API Express, Supabase, JWT, pagos y cargas de archivos de Irregular Mirror"
-applyTo: "api/**/*.js"
+applyTo: "api/**/*.{js,ts}"
 ---
 
 # Seguridad de la API

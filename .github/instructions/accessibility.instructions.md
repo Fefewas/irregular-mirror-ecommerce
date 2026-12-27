@@ -1,6 +1,6 @@
 ---
 description: "Criterios de accesibilidad para la tienda y el panel administrativo"
-applyTo: "src/**/*.{jsx,css}, index.html"
+applyTo: "src/**/*.{jsx,tsx,css}, index.html"
 ---
 
 # Accesibilidad del frontend

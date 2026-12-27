@@ -16,13 +16,13 @@ Verifica cambios del frontend y de la API mediante las pruebas y comandos que ya
 2. Revisa los scripts de `package.json` y `api/package.json` antes de ejecutar comandos.
 3. Prioriza pruebas focalizadas existentes. Si no hay pruebas aplicables, usa las validaciones disponibles:
    - Frontend: `npm run build` y, si corresponde al cambio, `npm run lint`.
-   - API: `node --check` en cada archivo JavaScript modificado.
+   - API: `npm --prefix api run typecheck` y `npm --prefix api test`; usa `node --check` para archivos JavaScript modificados no cubiertos por la suite.
 4. Informa comandos ejecutados, resultado, fallos, hallazgos reproducibles y cualquier parte que no pudo validarse.
 
 ## Límites
 
 - No edites ni generes archivos, no instales dependencias y no cambies la configuración del proyecto.
-- No ejecutes el script `test` de la API como prueba: actualmente es un placeholder que termina con error.
+- El script de pruebas de la API compila el backend y ejecuta la suite existente con `node:test`.
 - No uses credenciales reales ni contactes servicios de producción, pagos o correo. No leas ni muestres valores de `.env`.
 - No declares que una suite pasó si no existe o no se ejecutó. Distingue fallos preexistentes de regresiones introducidas por el cambio.
 - Evita iniciar servidores o procesos persistentes. Si una verificación requiere uno, indícalo como limitación y solicita autorización.
