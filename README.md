@@ -1,16 +1,27 @@
-# React + Vite
+# Irregular Mirror
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicación de tienda con frontend React/Vite y API Express en `api/`.
 
-Currently, two official plugins are available:
+## Desarrollo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Instala las dependencias de ambos proyectos:
 
-## React Compiler
+```sh
+npm install
+npm --prefix api install
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Configura las variables de entorno del backend en `api/.env` y `VITE_API_URL` en `.env.local` del frontend. Para desarrollo local, la URL del frontend debe apuntar a la API, normalmente `http://localhost:3000/api`.
 
-## Expanding the ESLint configuration
+Inicia el frontend y el backend en terminales separadas:
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```sh
+npm run dev
+npm run api:dev
+```
+
+Para iniciar el backend sin modo de desarrollo:
+
+```sh
+npm run api:start
+```
