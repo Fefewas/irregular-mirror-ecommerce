@@ -3,9 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Package,
-  FolderTree,
   Plus,
-  TrendingUp,
   ShoppingBag,
   AlertTriangle,
   XCircle,
@@ -14,31 +12,30 @@ import {
 } from "lucide-react";
 
 import { formatCOP } from "../../lib/formatCurrency";
-import { getProducts } from "../../services/api/products";
-import { getCategories } from "../../services/api/categories";
+
+import { summarizeInventory } from "../../../domain/inventory";
+import { useServices } from "../../services";
 
 export default function AdminDashboard() {
+  const services = useServices();
   const { data: products = [], isLoading: productsLoading } = useQuery({
     queryKey: ["products"],
-    queryFn: () => getProducts(),
+    queryFn: () => services.products.list(),
   });
 
   const { data: categories = [], isLoading: categoriesLoading } = useQuery({
     queryKey: ["categories"],
-    queryFn: getCategories,
+    queryFn: () => services.categories.list(),
   });
 
   /*
    * Inventario
    */
-  const lowStock = products.filter((p) => p.stock > 0 && p.stock <= 5);
-
-  const outOfStock = products.filter((p) => p.stock === 0);
-
-  const inventoryValue = products.reduce(
-    (total, product) => total + (product.price || 0) * (product.stock || 0),
-    0,
-  );
+  const {
+    lowStock,
+    outOfStock,
+    value: inventoryValue,
+  } = summarizeInventory(products);
 
   /*
    * Estas métricas quedarán conectadas cuando

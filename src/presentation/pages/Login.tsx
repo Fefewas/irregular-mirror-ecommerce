@@ -1,13 +1,16 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { errorMessage } from "../lib/errorMessage";
+import { useNavigate } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "../components/AuthLayout";
-import { login } from "../services/api/auth";
+
+import { useServices } from "../services";
 
 export default function Login() {
+  const { signIn } = useServices();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -15,23 +18,18 @@ export default function Login() {
 
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setError("");
     setLoading(true);
 
     try {
-      const data = await login({
-        username,
-        password,
-      });
-
-      localStorage.setItem("adminToken", data.token);
+      await signIn({ username, password });
 
       navigate("/admin");
     } catch (error) {
-      setError(error.message || "Error al iniciar sesión");
+      setError(errorMessage(error, "Error al iniciar sesión"));
     } finally {
       setLoading(false);
     }
@@ -42,14 +40,6 @@ export default function Login() {
       icon={LogIn}
       title="Welcome back"
       subtitle="Log in to your account"
-      footer={
-        <>
-          ¿No recuerdas tu contraseña?
-          <Link to="/forgot-password" className="ml-1 font-medium underline">
-            Recuperarla
-          </Link>
-        </>
-      }
     >
       {error && (
         <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">

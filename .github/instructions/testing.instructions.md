@@ -7,7 +7,7 @@ applyTo: "src/**/*.{js,jsx,ts,tsx}, api/**/*.{js,ts}"
 
 - Para cambios funcionales, verifica el comportamiento afectado y los casos de error o límites relevantes; no escribas pruebas que solo repitan la implementación.
 - Ejecuta los comandos existentes que cubran el cambio y reporta con precisión su resultado. No afirmes que una prueba pasó si no se ejecutó.
-- La API usa `node:test`; el frontend aún no tiene framework de pruebas configurado. No presupongas que existe una suite frontend ni añadas dependencias sin justificarlo.
+- La API usa `node:test`; el frontend usa Vitest con React Testing Library (`src/**/*.test.{ts,tsx}`, entorno jsdom).
 - Si una modificación requiere un framework nuevo, propone primero una opción que encaje con React/Vite o Node/Express y limita la incorporación a lo necesario.
 - Mantén las pruebas deterministas, independientes de credenciales reales y sin llamadas a servicios de producción.
 

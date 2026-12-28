@@ -1,18 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingBag, Menu, X } from 'lucide-react';
-import { Button } from '../ui/button';
-import { getCartCount, subscribeToCart } from '../../lib/cartStore';
 import { motion, AnimatePresence } from 'framer-motion';
 
-export default function Navbar({ onCartOpen }) {
-  const [count, setCount] = useState(getCartCount());
+import { cartCount } from "../../../domain/cart";
+import { useServices } from "../../services";
+
+export default function Navbar({ onCartOpen }: { onCartOpen: () => void }) {
+  const { cart } = useServices();
+  const [count, setCount] = useState(() => cartCount(cart.items()));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    return subscribeToCart(() => setCount(getCartCount()));
-  }, []);
+    return cart.subscribe(() => setCount(cartCount(cart.items())));
+  }, [cart]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);

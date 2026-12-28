@@ -11,13 +11,15 @@ import {
 } from "../components/ui/select";
 import { Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
-import { getProducts } from "../services/api/products";
-import { getCategories } from "../services/api/categories";
+import type { ProductShape, ProductSort } from "../../domain/catalog";
+
+import { useServices } from "../services";
 
 export default function Catalog() {
+  const services = useServices();
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [selectedShape, setSelectedShape] = useState("all");
-  const [sortBy, setSortBy] = useState("newest");
+  const [selectedShape, setSelectedShape] = useState<ProductShape | "all">("all");
+  const [sortBy, setSortBy] = useState<ProductSort>("newest");
 
   // Obtener categorías
   const {
@@ -26,7 +28,7 @@ export default function Catalog() {
     error: categoriesError,
   } = useQuery({
     queryKey: ["categories"],
-    queryFn: getCategories,
+    queryFn: () => services.categories.list(),
   });
 
   // Obtener productos
@@ -37,10 +39,11 @@ export default function Catalog() {
   } = useQuery({
     queryKey: ["products", selectedCategory, selectedShape, sortBy],
     queryFn: () =>
-      getProducts({
+      services.products.list({
         category: selectedCategory !== "all" ? selectedCategory : undefined,
         shape: selectedShape !== "all" ? selectedShape : undefined,
         sort: sortBy,
+        active: true,
       }),
   });
   const isLoading = categoriesLoading || productsLoading;
@@ -101,7 +104,7 @@ export default function Catalog() {
             <Button
               key={cat.id}
               variant={selectedCategory === cat.id ? "default" : "outline"}
-              onClick={() => setSelectedCategory(cat.slug)}
+              onClick={() => setSelectedCategory(cat.id)}
               className="rounded-full font-body text-sm h-9"
             >
               {cat.name}
@@ -110,7 +113,9 @@ export default function Catalog() {
 
           <div className="w-px h-6 bg-border mx-2 hidden sm:block" />
 
-          <Select value={selectedShape} onValueChange={setSelectedShape}>
+          <Select value={selectedShape} onValueChange={(value) =>
+              setSelectedShape(value as ProductShape | "all")
+            }>
             <SelectTrigger className="w-36 rounded-full font-body text-sm h-9">
               <SelectValue placeholder="Forma" />
             </SelectTrigger>
@@ -124,7 +129,7 @@ export default function Catalog() {
             </SelectContent>
           </Select>
 
-          <Select value={sortBy} onValueChange={setSortBy}>
+          <Select value={sortBy} onValueChange={(value) => setSortBy(value as ProductSort)}>
             <SelectTrigger className="w-36 rounded-full font-body text-sm h-9">
               <SelectValue placeholder="Ordenar" />
             </SelectTrigger>

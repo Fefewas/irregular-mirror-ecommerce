@@ -1,54 +1,62 @@
+import type { ProductGateway } from "../../application/ports";
+import type {
+  CatalogProduct,
+  Product,
+  ProductInput,
+} from "../../domain/catalog";
+import type { ApiResponse } from "./apiResponse";
 import { apiFetch } from "./client";
 
-export function getProducts(params = {}) {
-  const searchParams = new URLSearchParams();
+export const productGateway: ProductGateway = {
+  list(params = {}) {
+    const searchParams = new URLSearchParams();
 
-  if (params.category) {
-    searchParams.append("category", params.category);
-  }
+    if (params.category) {
+      searchParams.append("category", params.category);
+    }
 
-  if (params.shape) {
-    searchParams.append("shape", params.shape);
-  }
+    if (params.shape) {
+      searchParams.append("shape", params.shape);
+    }
 
-  if (params.sort) {
-    searchParams.append("sort", params.sort);
-  }
+    if (params.sort) {
+      searchParams.append("sort", params.sort);
+    }
 
-  if (params.featured !== undefined) {
-    searchParams.append("featured", params.featured);
-  }
-  if (params.active !== undefined) {
-    searchParams.append("active", params.active);
-  }
-  const query = searchParams.toString();
+    if (params.featured !== undefined) {
+      searchParams.append("featured", String(params.featured));
+    }
+    if (params.active !== undefined) {
+      searchParams.append("active", String(params.active));
+    }
+    const query = searchParams.toString();
 
-  return apiFetch(`/products${query ? `?${query}` : ""}`).then(
-    (response) => response.data,
-  );
-}
+    return apiFetch<ApiResponse<CatalogProduct[]>>(
+      `/products${query ? `?${query}` : ""}`,
+    ).then((response) => response.data);
+  },
 
-export function getProduct(slug) {
-  return apiFetch(`/products/${slug}`).then((response) => response.data);
-}
+  create(data: ProductInput) {
+    return apiFetch<ApiResponse<Product>>("/products", {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify(data),
+    }).then((response) => response.data);
+  },
 
-export function createProduct(data) {
-  return apiFetch("/products", {
-    method: "POST",
-    body: JSON.stringify(data),
-  }).then((response) => response.data);
-}
+  update(id: string, data: ProductInput) {
+    return apiFetch<ApiResponse<Product>>(`/products/${id}`, {
+      method: "PUT",
+      auth: true,
+      body: JSON.stringify(data),
+    }).then((response) => response.data);
+  },
 
-export function updateProduct(id, data) {
-  return apiFetch(`/products/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(data),
-  }).then((response) => response.data);
-}
-
-export function deleteProduct(id) {
-  return apiFetch(`/products/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ is_deleted: true})
-  }).then((response) => response.data)
-}
+  async remove(id: string): Promise<void> {
+    await apiFetch(`/products/${id}`, {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify({ is_deleted: true }),
+    });
+  },
+};

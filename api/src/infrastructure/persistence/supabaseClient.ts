@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import type { Database } from "../types/database";
-import env = require("./env");
+import env = require("../config/env");
+import type { Database } from "./database.types";
 
 const supabase = createClient<Database>(
   env.supabase.url,

@@ -1,6 +1,14 @@
 import nodemailer, { type Transporter } from "nodemailer";
-import env = require("../config/env");
-import type { OrderRow } from "../types/orders";
+import type { PaymentNotifier } from "../../application/ports/services";
+import type { OrderRow } from "../../domain/order";
+
+type EmailConfig = {
+  host: string | undefined;
+  port: string | undefined;
+  user: string | undefined;
+  pass: string | undefined;
+  from: string | undefined;
+};
 
 class EmailConfigurationError extends Error {
   readonly code = "EMAIL_CONFIGURATION_MISSING";
@@ -29,11 +37,13 @@ function escapeHtml(value: string): string {
   });
 }
 
-class EmailService {
+export class EmailService implements PaymentNotifier {
   private transporter: Transporter | undefined;
 
+  constructor(private readonly config: EmailConfig) {}
+
   private getTransporter(): { transporter: Transporter; from: string } {
-    const { host, port: configuredPort, user, pass, from } = env.email;
+    const { host, port: configuredPort, user, pass, from } = this.config;
     const port = Number(configuredPort);
     if (
       !host?.trim() ||
@@ -118,5 +128,3 @@ class EmailService {
     );
   }
 }
-
-export = new EmailService();

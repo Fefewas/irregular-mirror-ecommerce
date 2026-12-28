@@ -11,14 +11,14 @@ process.env.ADMIN_PASSWORD = "test-password";
 
 const jwt = require("jsonwebtoken");
 const app: typeof import("../src/app") = require("../dist/app");
-const categoryRepository: typeof import("../src/repositories/categoryRepository") =
-  require("../dist/repositories/categoryRepository");
-const productRepository: typeof import("../src/repositories/productRepository") =
-  require("../dist/repositories/productRepository");
-const categoryService: typeof import("../src/services/categoryService") =
-  require("../dist/services/categoryService");
-const productService: typeof import("../src/services/productService") =
-  require("../dist/services/productService");
+const categoryRepository: typeof import("../src/main/container").categoryRepository =
+  require("../dist/main/container").categoryRepository;
+const productRepository: typeof import("../src/main/container").productRepository =
+  require("../dist/main/container").productRepository;
+const categoryService: typeof import("../src/main/container").categoryService =
+  require("../dist/main/container").categoryService;
+const productService: typeof import("../src/main/container").productService =
+  require("../dist/main/container").productService;
 
 async function withServer(callback: (baseUrl: string) => Promise<void>) {
   const server = app.listen(0);
@@ -44,7 +44,7 @@ test("GET /api/categories returns the service data", async () => {
       name: "Espejos",
       slug: "espejos",
     },
-  ];
+  ] as Awaited<ReturnType<typeof originalGetAll>>;
 
   try {
     await withServer(async (baseUrl) => {
@@ -110,7 +110,9 @@ test("authorized product creation validates input and applies schema defaults", 
     | undefined;
   productService.create = async (product) => {
     receivedProduct = product;
-    return { id: "product-1", ...product };
+    return { id: "product-1", ...product } as Awaited<
+      ReturnType<typeof originalCreate>
+    >;
   };
   const token = jwt.sign(
     { sub: "test-admin", username: "test-admin", role: "admin" },
@@ -170,7 +172,8 @@ test("category deletion uses the category repository", async () => {
   const originalFindById = categoryRepository.findById;
   const originalDelete = categoryRepository.delete;
   let deletedId;
-  categoryRepository.findById = async () => ({ id: "category-1" });
+  categoryRepository.findById = async () =>
+    ({ id: "category-1" }) as Awaited<ReturnType<typeof originalFindById>>;
   categoryRepository.delete = async (id) => {
     deletedId = id;
   };

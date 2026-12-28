@@ -1,0 +1,55 @@
+import type {
+  CategoryInsert,
+  CategoryRow,
+  ProductFilters,
+  ProductInsert,
+  ProductRow,
+  ProductWithCategory,
+} from "../../domain/catalog";
+import type {
+  OrderInsert,
+  OrderRow,
+  OrderStatus,
+} from "../../domain/order";
+import type { PaymentEmailOutboxRow } from "../../domain/paymentEmailOutbox";
+
+export interface ProductRepository {
+  findById(id: string): Promise<ProductRow>;
+  findBySlug(slug: string): Promise<ProductWithCategory | null>;
+  findByIds(ids: string[]): Promise<ProductWithCategory[]>;
+  findWithFilters(filters: ProductFilters): Promise<ProductWithCategory[]>;
+  create(data: ProductInsert): Promise<ProductRow>;
+  update(id: string, data: Partial<ProductInsert>): Promise<ProductRow>;
+  delete(id: string): Promise<void>;
+}
+
+export interface CategoryRepository {
+  findAll(): Promise<CategoryRow[]>;
+  findById(id: string): Promise<CategoryRow>;
+  findBySlug(slug: string): Promise<CategoryRow | null>;
+  create(data: CategoryInsert): Promise<CategoryRow>;
+  update(id: string, data: Partial<CategoryInsert>): Promise<CategoryRow>;
+  delete(id: string): Promise<void>;
+}
+
+export interface OrderRepository {
+  findAll(): Promise<OrderRow[]>;
+  findById(id: string): Promise<OrderRow | null>;
+  findByOrderNumber(orderNumber: string): Promise<OrderRow | null>;
+  create(data: OrderInsert): Promise<OrderRow>;
+  updateStatus(id: string, status: OrderStatus): Promise<OrderRow>;
+  applyWompiPayment(
+    orderId: string,
+    transactionId: string,
+    paymentStatus: string,
+  ): Promise<boolean>;
+}
+
+export interface PaymentEmailOutboxRepository {
+  claimPending(
+    limit: number,
+    leaseSeconds: number,
+  ): Promise<PaymentEmailOutboxRow[]>;
+  markSent(id: string): Promise<void>;
+  scheduleRetry(event: PaymentEmailOutboxRow): Promise<void>;
+}

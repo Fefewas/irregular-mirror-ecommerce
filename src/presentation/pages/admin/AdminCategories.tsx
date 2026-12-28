@@ -8,23 +8,20 @@ import { toast } from "sonner";
 import CategoryFormDialog from "../../components/admin/CategoryFormDialog";
 import DeleteConfirmDialog from "../../components/admin/DeleteConfirmDialog";
 
-import {
-  getCategories,
-  createCategory,
-  updateCategory,
-  deleteCategory,
-} from "../../services/api/categories";
 
-import { getProducts } from "../../services/api/products";
+import { errorMessage } from "../../lib/errorMessage";
+import type { Category, CategoryInput } from "../../../domain/catalog";
+
+import { useServices } from "../../services";
 
 export default function AdminCategories() {
+  const services = useServices();
   const queryClient = useQueryClient();
 
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
+  const [editing, setEditing] = useState<Category | null>(null);
+  const [deleting, setDeleting] = useState<Category | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
-  const [saveLoading, setSaveLoading] = useState(false);
 
   // Categorías
   const {
@@ -33,7 +30,7 @@ export default function AdminCategories() {
     error: categoriesError,
   } = useQuery({
     queryKey: ["categories"],
-    queryFn: getCategories,
+    queryFn: () => services.categories.list(),
   });
 
   // Productos
@@ -43,14 +40,14 @@ export default function AdminCategories() {
     error: productsError,
   } = useQuery({
     queryKey: ["products"],
-    queryFn: getProducts,
+    queryFn: () => services.products.list(),
   });
 
   const isLoading = categoriesLoading || productsLoading;
   const error = categoriesError || productsError;
 
   // Contar productos por categoría
-  const countByCategory = products.reduce((acc, product) => {
+  const countByCategory = products.reduce<Record<string, number>>((acc, product) => {
     if (product.category_id) {
       acc[product.category_id] = (acc[product.category_id] || 0) + 1;
     }
@@ -59,16 +56,14 @@ export default function AdminCategories() {
   }, {});
 
   // Crear / editar categoría
-  const handleSave = async (payload) => {
+  const handleSave = async (payload: CategoryInput) => {
     try {
-      setSaveLoading(true);
-
       if (editing) {
-        await updateCategory(editing.id, payload);
+        await services.categories.update(editing.id, payload);
 
         toast.success("Categoría actualizada correctamente.");
       } else {
-        await createCategory(payload);
+        await services.categories.create(payload);
 
         toast.success("Categoría creada correctamente.");
       }
@@ -83,9 +78,7 @@ export default function AdminCategories() {
     } catch (error) {
       console.error("Error guardando categoría:", error);
 
-      toast.error(error.message || "No se pudo guardar la categoría.");
-    } finally {
-      setSaveLoading(false);
+      toast.error(errorMessage(error, "No se pudo guardar la categoría."));
     }
   };
 
@@ -96,7 +89,7 @@ export default function AdminCategories() {
     try {
       setDeleteLoading(true);
 
-      await deleteCategory(deleting.id);
+      await services.categories.remove(deleting.id);
 
       toast.success("Categoría eliminada correctamente.");
 
@@ -114,7 +107,7 @@ export default function AdminCategories() {
     } catch (error) {
       console.error("Error eliminando categoría:", error);
 
-      toast.error(error.message || "No se pudo eliminar la categoría.");
+      toast.error(errorMessage(error, "No se pudo eliminar la categoría."));
     } finally {
       setDeleteLoading(false);
     }
@@ -247,7 +240,6 @@ export default function AdminCategories() {
         }}
         category={editing}
         onSave={handleSave}
-        loading={saveLoading}
       />
 
       <DeleteConfirmDialog
@@ -260,7 +252,7 @@ export default function AdminCategories() {
         title="Eliminar categoría"
         description={
           deleting
-            ? `¿Eliminar "${deleting.name}"? Los productos asignados quedarán sin categoría.`
+            ? `¿Eliminar "${deleting.name}"? Dejará de mostrarse; sus productos no se eliminan.`
             : ""
         }
         loading={deleteLoading}

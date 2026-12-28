@@ -2,7 +2,6 @@ import React, { useState, useMemo } from "react";
 import { useParams, Link, useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
-import { getProducts } from "../services/api/products";
 
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -18,14 +17,17 @@ import {
   Loader2,
 } from "lucide-react";
 
-import { addToCart } from "../lib/cartStore";
 import { formatCOP } from "../lib/formatCurrency";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import type { StoreOutletContext } from "../storeContext";
+
+import { useServices } from "../services";
 
 export default function ProductDetail() {
+  const services = useServices();
   const { slug } = useParams();
-  const { openCart } = useOutletContext();
+  const { openCart } = useOutletContext<StoreOutletContext>();
 
   const [qty, setQty] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
@@ -35,8 +37,8 @@ export default function ProductDetail() {
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["products"],
-    queryFn: () => getProducts({ active: true }),
+    queryKey: ["products", { active: true }],
+    queryFn: () => services.products.list({ active: true }),
   });
 
   const product = useMemo(() => {
@@ -92,7 +94,7 @@ export default function ProductDetail() {
   const images = Array.isArray(product.images) ? product.images : [];
 
   const handleAdd = () => {
-    addToCart(product, qty);
+    services.cart.add(product, qty);
 
     toast.success(`${product.name} agregado al carrito`);
 

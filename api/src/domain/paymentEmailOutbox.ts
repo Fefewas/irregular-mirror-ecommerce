@@ -13,3 +13,8 @@ export type PaymentEmailOutboxRow = {
   created_at: string;
   updated_at: string;
 };
+
+/** Espera exponencial entre reintentos: 60 s, 120 s, 240 s… con tope de 1 h. */
+export function retryDelaySeconds(attempts: number): number {
+  return Math.min(60 * 2 ** Math.min(Math.max(attempts - 1, 0), 10), 3600);
+}

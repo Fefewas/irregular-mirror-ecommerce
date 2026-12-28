@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -11,17 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
-import {
-  getCartItems,
-  clearCart,
-  getCartTotal,
-  subscribeToCart,
-} from "../lib/cartStore";
 import { formatCOP } from "../lib/formatCurrency";
 import { ChevronLeft, Loader2, CheckCircle } from "lucide-react";
 import { motion } from "framer-motion";
-import { toast } from "sonner";
-import { createOrder } from "../services/api/orders";
+import { errorMessage } from "../lib/errorMessage";
 
 const DEPARTMENTS = [
   "Amazonas",
@@ -59,13 +52,15 @@ const DEPARTMENTS = [
   "Vichada",
 ];
 
-export default function Checkout() {
-  const navigate = useNavigate();
+import { cartTotal } from "../../domain/cart";
+import { useServices } from "../services";
 
-  const [items, setItems] = useState(getCartItems());
+export default function Checkout() {
+  const { cart, placeOrder } = useServices();
+  const [items, setItems] = useState(() => cart.items());
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     customer_name: "",
@@ -78,27 +73,24 @@ export default function Checkout() {
   });
 
   useEffect(() => {
-    return subscribeToCart(() => {
-      setItems(getCartItems());
+    return cart.subscribe(() => {
+      setItems(cart.items());
     });
-  }, []);
+  }, [cart]);
 
-  const subtotal = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0,
-  );
+  const subtotal = cartTotal(items);
 
   const shipping = 0;
   const total = subtotal + shipping;
 
-  const handleChange = (field, value) => {
+  const handleChange = (field: keyof typeof form, value: string) => {
     setForm((prev) => ({
       ...prev,
       [field]: value,
     }));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (items.length === 0) {
@@ -109,34 +101,15 @@ export default function Checkout() {
     setError(null);
 
     try {
-      const orderData = {
-        customer_name: form.customer_name,
-        customer_email: form.customer_email,
-        customer_phone: form.customer_phone,
-
-        shipping_address: form.shipping_address,
-        shipping_city: form.shipping_city,
-        shipping_department: form.shipping_department,
-        shipping_notes: form.shipping_notes,
-
-        items: items.map((item) => ({
-          product_id: item.product_id,
-          quantity: item.quantity,
-        })),
-      };
-
-      console.log("ENVIANDO PEDIDO:", orderData);
-
-      const response = await createOrder(orderData);
-
-      console.log("PEDIDO CREADO:", response);
+      await placeOrder({ ...form });
 
       setSuccess(true);
     } catch (err) {
-      console.error("ERROR CREANDO PEDIDO:", err);
-
       setError(
-        err.message || "No fue posible crear el pedido. Intenta nuevamente.",
+        errorMessage(
+          err,
+          "No fue posible crear el pedido. Intenta nuevamente.",
+        ),
       );
     } finally {
       setSubmitting(false);
@@ -353,6 +326,12 @@ export default function Checkout() {
                     <span>{formatCOP(total)}</span>
                   </div>
                 </div>
+
+                {error && (
+                  <p role="alert" className="text-sm text-destructive font-body">
+                    {error}
+                  </p>
+                )}
 
                 <Button
                   type="submit"

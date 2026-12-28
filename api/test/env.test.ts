@@ -8,7 +8,7 @@ const apiDirectory = path.resolve(__dirname, "..");
 function loadEnvironment(environment: NodeJS.ProcessEnv) {
   return spawnSync(
     process.execPath,
-    ["-e", "require('./dist/config/env.js')"],
+    ["-e", "require('./dist/infrastructure/config/env.js')"],
     {
       cwd: apiDirectory,
       encoding: "utf8",

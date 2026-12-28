@@ -12,8 +12,8 @@ const testJwtSecret = "test-only-secret";
 
 const jwt = require("jsonwebtoken");
 const app: typeof import("../src/app") = require("../dist/app");
-const storageService: typeof import("../src/services/storageService") =
-  require("../dist/services/storageService");
+const storageService: typeof import("../src/main/container").storageService =
+  require("../dist/main/container").storageService;
 
 const token = jwt.sign(
   { username: "test-admin", role: "admin" },
@@ -120,7 +120,7 @@ test("image upload enforces the 5 MB file-size limit", async () => {
 
 test("valid image upload preserves response contract and uses storage service", async () => {
   const originalUpload = storageService.uploadProductImage;
-  let receivedFile: Express.Multer.File | undefined;
+  let receivedFile: import("../src/domain/image").UploadedImage | undefined;
   storageService.uploadProductImage = async (file) => {
     receivedFile = file;
     return "https://example.invalid/products/image.png";

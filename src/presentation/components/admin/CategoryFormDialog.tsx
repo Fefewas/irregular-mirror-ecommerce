@@ -11,26 +11,34 @@ import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { Loader2 } from "lucide-react";
+import { slugify } from "../../../domain/slugify";
+import type { Category, CategoryInput } from "../../../domain/catalog";
 
-function slugify(text) {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
+type CategoryForm = {
+  name: string;
+  slug: string;
+  description: string;
+  image_url: string;
+  display_order: number | string;
+};
+
+type CategoryFormDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  category: Category | null;
+  onSave: (payload: CategoryInput) => Promise<void>;
+};
 
 export default function CategoryFormDialog({
   open,
   onOpenChange,
   category,
   onSave,
-}) {
+}: CategoryFormDialogProps) {
   const isEdit = Boolean(category);
   const [saving, setSaving] = useState(false);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<CategoryForm>({
     name: "",
     slug: "",
     description: "",
@@ -58,7 +66,10 @@ export default function CategoryFormDialog({
     }
   }, [category, open]);
 
-  const set = (field, value) => {
+  const set = <K extends keyof CategoryForm>(
+    field: K,
+    value: CategoryForm[K],
+  ) => {
     setForm((prev) => {
       const next = {
         ...prev,
@@ -66,14 +77,14 @@ export default function CategoryFormDialog({
       };
 
       if (field === "name" && !isEdit) {
-        next.slug = slugify(value);
+        next.slug = slugify(String(value));
       }
 
       return next;
     });
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setSaving(true);
@@ -83,8 +94,6 @@ export default function CategoryFormDialog({
         ...form,
         display_order: Number(form.display_order) || 0,
       });
-
-      onOpenChange(false);
     } finally {
       setSaving(false);
     }

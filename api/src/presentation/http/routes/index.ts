@@ -1,18 +1,61 @@
 import express from "express";
-import authRoutes = require("./auth");
-import categoryRoutes = require("./categories");
-import orderRoutes = require("./orders");
-import productRoutes = require("./products");
-import storageRoutes = require("./storage");
-import webhookRoutes = require("./webhooks");
+import type { AuthService } from "../../../application/authService";
+import type { CategoryService } from "../../../application/categoryService";
+import type { OrderService } from "../../../application/orderService";
+import type { PaymentWebhookService } from "../../../application/paymentWebhookService";
+import type { TokenService } from "../../../application/ports/services";
+import type { ProductService } from "../../../application/productService";
+import type { StorageService } from "../../../application/storageService";
+import { createAuthController } from "../controllers/authController";
+import { createCategoryController } from "../controllers/categoryController";
+import { createOrderController } from "../controllers/orderController";
+import { createProductController } from "../controllers/productController";
+import { createStorageController } from "../controllers/storageController";
+import { createWebhookController } from "../controllers/webhookController";
+import { createAuthMiddleware } from "../middlewares/auth";
+import { createAuthRoutes } from "./auth";
+import { createCategoryRoutes } from "./categories";
+import { createOrderRoutes } from "./orders";
+import { createProductRoutes } from "./products";
+import { createStorageRoutes } from "./storage";
+import { createWebhookRoutes } from "./webhooks";
 
-const router = express.Router();
+export type HttpDependencies = {
+  authService: AuthService;
+  categoryService: CategoryService;
+  orderService: OrderService;
+  paymentWebhookService: PaymentWebhookService;
+  productService: ProductService;
+  storageService: StorageService;
+  tokenService: TokenService;
+};
 
-router.use("/auth", authRoutes);
-router.use("/categories", categoryRoutes);
-router.use("/products", storageRoutes);
-router.use("/products", productRoutes);
-router.use("/wehooks", webhookRoutes);
-router.use("/orders", orderRoutes);
+export function createRouter(deps: HttpDependencies) {
+  const auth = createAuthMiddleware(deps.tokenService);
+  const router = express.Router();
 
-export = router;
+  router.use("/auth", createAuthRoutes(createAuthController(deps.authService)));
+  router.use(
+    "/categories",
+    createCategoryRoutes(createCategoryController(deps.categoryService), auth),
+  );
+  router.use(
+    "/products",
+    createStorageRoutes(createStorageController(deps.storageService), auth),
+  );
+  router.use(
+    "/products",
+    createProductRoutes(createProductController(deps.productService), auth),
+  );
+  // La errata "wehooks" es la URL configurada en Wompi: no cambiarla aquí.
+  router.use(
+    "/wehooks",
+    createWebhookRoutes(createWebhookController(deps.paymentWebhookService)),
+  );
+  router.use(
+    "/orders",
+    createOrderRoutes(createOrderController(deps.orderService), auth),
+  );
+
+  return router;
+}

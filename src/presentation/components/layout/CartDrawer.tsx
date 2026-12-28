@@ -8,27 +8,30 @@ import {
 } from "../ui/sheet";
 import { Button } from "../ui/button";
 import { Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
-import {
-  getCartItems,
-  updateCartItemQuantity,
-  removeFromCart,
-  subscribeToCart,
-} from "../../lib/cartStore";
 import { formatCOP } from "../../lib/formatCurrency";
 import { motion, AnimatePresence } from "framer-motion";
 
-export default function CartDrawer({ open, onClose }) {
-  const [items, setItems] = useState(getCartItems());
+type CartDrawerProps = {
+  open: boolean;
+  onClose: () => void;
+};
+
+import { cartTotal } from "../../../domain/cart";
+import { useServices } from "../../services";
+
+export default function CartDrawer({ open, onClose }: CartDrawerProps) {
+  const { cart } = useServices();
+  const [items, setItems] = useState(() => cart.items());
 
   useEffect(() => {
-    return subscribeToCart(() => setItems(getCartItems()));
-  }, []);
+    return cart.subscribe(() => setItems(cart.items()));
+  }, [cart]);
 
   useEffect(() => {
-    if (open) setItems(getCartItems());
-  }, [open]);
+    if (open) setItems(cart.items());
+  }, [open, cart]);
 
-  const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
+  const total = cartTotal(items);
 
   return (
     <Sheet open={open} onOpenChange={onClose}>
@@ -79,7 +82,7 @@ export default function CartDrawer({ open, onClose }) {
                       <div className="flex items-center gap-2 mt-2">
                         <button
                           onClick={() =>
-                            updateCartItemQuantity(
+                            cart.setQuantity(
                               item.product_id,
                               item.quantity - 1,
                             )
@@ -93,7 +96,7 @@ export default function CartDrawer({ open, onClose }) {
                         </span>
                         <button
                           onClick={() =>
-                            updateCartItemQuantity(
+                            cart.setQuantity(
                               item.product_id,
                               item.quantity + 1,
                             )
@@ -103,7 +106,7 @@ export default function CartDrawer({ open, onClose }) {
                           <Plus className="w-3 h-3" />
                         </button>
                         <button
-                          onClick={() => removeFromCart(item.product_id)}
+                          onClick={() => cart.remove(item.product_id)}
                           className="ml-auto p-1.5 text-muted-foreground hover:text-destructive transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />

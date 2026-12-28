@@ -1,177 +1,24 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-import axios, { type AxiosResponse } from "axios";
-import Joi, { type ObjectSchema } from "joi";
-import env = require("../config/env");
-import orderRepository = require("../repositories/orderRepository");
-import paymentEmailOutboxService = require("./paymentEmailOutboxService");
-import type {
-  WompiTransaction,
-  WompiTransactionResponse,
-  WompiWebhookPayload,
-} from "../types/wompi";
+import { DomainError } from "../domain/errors";
+import { toCents } from "../domain/order";
+import {
+  isSupportedTransactionStatus,
+  type PaymentWebhookPayload,
+} from "../domain/payment";
+import { safeCause } from "./errorSummary";
+import type { PaymentEmailOutboxService } from "./paymentEmailOutboxService";
+import type { OrderRepository } from "./ports/repositories";
+import type { PaymentGateway } from "./ports/services";
 
-class WompiServiceError extends Error {
-  readonly status: number;
-  readonly code: string;
-
+export class PaymentWebhookService {
   constructor(
-    status: number,
-    code: string,
-    message: string,
-    cause?: unknown,
-  ) {
-    super(message, { cause });
-    this.status = status;
-    this.code = code;
-  }
-}
+    private readonly gateway: PaymentGateway,
+    private readonly orders: OrderRepository,
+    private readonly notifications: PaymentEmailOutboxService,
+  ) {}
 
-function safeCause(operation: string, error: unknown): Error {
-  const code =
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    typeof error.code === "string" &&
-    /^[A-Z0-9_]+$/.test(error.code)
-      ? ` (${error.code})`
-      : "";
-  return new Error(`${operation} failed${code}`);
-}
-
-const transactionSchema: ObjectSchema<WompiTransaction> =
-  Joi.object<WompiTransaction>({
-    id: Joi.string().min(1).max(200).required(),
-    reference: Joi.string().min(1).max(200).required(),
-    status: Joi.string().min(1).max(50).required(),
-    amount_in_cents: Joi.number().integer().min(0).required(),
-    currency: Joi.string().length(3).required(),
-  }).unknown(true);
-
-const transactionResponseSchema: ObjectSchema<WompiTransactionResponse> =
-  Joi.object<WompiTransactionResponse>({
-    data: transactionSchema.required(),
-  }).unknown(true);
-
-function wompiConfiguration(): {
-  baseUrl: string;
-  privateKey: string;
-  eventsKey: string;
-} {
-  const { baseUrl, privateKey, eventsKey } = env.wompi;
-  if (!baseUrl?.trim() || !privateKey?.trim() || !eventsKey?.trim()) {
-    throw new WompiServiceError(
-      503,
-      "WOMPI_CONFIGURATION_MISSING",
-      "El servicio de pagos no está configurado.",
-    );
-  }
-  let parsedBaseUrl: URL;
-  try {
-    parsedBaseUrl = new URL(baseUrl);
-  } catch {
-    throw new WompiServiceError(
-      503,
-      "WOMPI_CONFIGURATION_INVALID",
-      "La configuración del servicio de pagos no es válida.",
-    );
-  }
-  if (parsedBaseUrl.protocol !== "https:") {
-    throw new WompiServiceError(
-      503,
-      "WOMPI_CONFIGURATION_INVALID",
-      "La configuración del servicio de pagos no es válida.",
-    );
-  }
-
-  return {
-    baseUrl: baseUrl.replace(/\/+$/, ""),
-    privateKey,
-    eventsKey,
-  };
-}
-
-function resolveSignedValue(data: unknown, property: string): string | null {
-  let value: unknown = data;
-  for (const key of property.split(".")) {
-    if (
-      key === "__proto__" ||
-      key === "constructor" ||
-      key === "prototype" ||
-      typeof value !== "object" ||
-      value === null ||
-      !Object.prototype.hasOwnProperty.call(value, key)
-    ) {
-      return null;
-    }
-    value = (value as Record<string, unknown>)[key];
-  }
-
-  if (
-    typeof value !== "string" &&
-    typeof value !== "number" &&
-    typeof value !== "boolean"
-  ) {
-    return null;
-  }
-  return String(value);
-}
-
-class WompiService {
-  private verifySignature(payload: WompiWebhookPayload): boolean {
-    const { eventsKey } = wompiConfiguration();
-    const values = payload.signature.properties.map((property) =>
-      resolveSignedValue(payload.data, property),
-    );
-    if (values.some((value) => value === null)) return false;
-
-    const expected = createHash("sha256")
-      .update(`${values.join("")}${payload.timestamp}${eventsKey}`)
-      .digest();
-    const received = Buffer.from(payload.signature.checksum, "hex");
-    return (
-      received.length === expected.length && timingSafeEqual(expected, received)
-    );
-  }
-
-  private async getTransaction(
-    transactionId: string,
-  ): Promise<WompiTransaction> {
-    const { baseUrl, privateKey } = wompiConfiguration();
-    let response: AxiosResponse<WompiTransactionResponse>;
-    try {
-      response = await axios.get<WompiTransactionResponse>(
-        `${baseUrl}/transactions/${encodeURIComponent(transactionId)}`,
-        {
-          headers: { Authorization: `Bearer ${privateKey}` },
-          timeout: 10_000,
-        },
-      );
-    } catch (error) {
-      throw new WompiServiceError(
-        502,
-        "WOMPI_LOOKUP_FAILED",
-        "No fue posible consultar la transacción en Wompi.",
-        safeCause("Wompi transaction lookup", error),
-      );
-    }
-
-    const { error, value } = transactionResponseSchema.validate(response.data, {
-      abortEarly: false,
-    });
-    if (error) {
-      throw new WompiServiceError(
-        502,
-        "WOMPI_RESPONSE_INVALID",
-        "Wompi devolvió una respuesta de transacción inválida.",
-        new Error("Wompi transaction response validation failed."),
-      );
-    }
-    return value.data;
-  }
-
-  async processWebhook(payload: WompiWebhookPayload): Promise<void> {
-    if (!this.verifySignature(payload)) {
-      throw new WompiServiceError(
+  async processWebhook(payload: PaymentWebhookPayload): Promise<void> {
+    if (!this.gateway.verifySignature(payload)) {
+      throw new DomainError(
         401,
         "WOMPI_SIGNATURE_INVALID",
         "Firma del evento de pago inválida.",
@@ -188,27 +35,67 @@ class WompiService {
       typeof eventTransaction.id !== "string" ||
       !eventTransaction.id
     ) {
-      throw new WompiServiceError(
+      throw new DomainError(
         400,
         "WOMPI_EVENT_INVALID",
         "El evento de pago no contiene una transacción válida.",
       );
     }
 
-    const transaction = await this.getTransaction(eventTransaction.id);
+    const transaction = await this.gateway.getTransaction(eventTransaction.id);
     if (transaction.id !== eventTransaction.id) {
-      throw new WompiServiceError(
+      throw new DomainError(
         502,
         "WOMPI_TRANSACTION_MISMATCH",
         "La transacción consultada no coincide con el evento.",
       );
     }
 
+    const order = await this.findOrder(transaction.reference);
+    if (
+      transaction.currency.toUpperCase() !== "COP" ||
+      transaction.amount_in_cents !== toCents(order.total)
+    ) {
+      throw new DomainError(
+        409,
+        "WOMPI_AMOUNT_MISMATCH",
+        "El valor de la transacción no coincide con el pedido.",
+      );
+    }
+
+    const status = transaction.status.toUpperCase();
+    if (!isSupportedTransactionStatus(status)) {
+      console.warn("Wompi devolvió un estado de transacción no soportado.", {
+        status,
+      });
+      return;
+    }
+
+    if (order.payment_status !== "approved") {
+      try {
+        await this.orders.applyWompiPayment(
+          order.id,
+          transaction.id,
+          status.toLowerCase(),
+        );
+      } catch (error) {
+        throw new DomainError(
+          500,
+          "ORDER_PAYMENT_UPDATE_FAILED",
+          "No fue posible actualizar el estado del pedido.",
+          safeCause("Order payment update", error),
+        );
+      }
+    }
+    await this.processPendingEmails();
+  }
+
+  private async findOrder(reference: string) {
     let order;
     try {
-      order = await orderRepository.findByOrderNumber(transaction.reference);
+      order = await this.orders.findByOrderNumber(reference);
     } catch (error) {
-      throw new WompiServiceError(
+      throw new DomainError(
         500,
         "ORDER_LOOKUP_FAILED",
         "No fue posible validar el pedido asociado al pago.",
@@ -216,67 +103,20 @@ class WompiService {
       );
     }
     if (!order) {
-      throw new WompiServiceError(
+      throw new DomainError(
         404,
         "ORDER_NOT_FOUND",
         "No se encontró el pedido asociado al pago.",
       );
     }
-
-    if (
-      transaction.currency.toUpperCase() !== "COP" ||
-      transaction.amount_in_cents !== Math.round(order.total * 100)
-    ) {
-      throw new WompiServiceError(
-        409,
-        "WOMPI_AMOUNT_MISMATCH",
-        "El valor de la transacción no coincide con el pedido.",
-      );
-    }
-
-    const transactionStatus = transaction.status.toUpperCase();
-    const supportedStatuses = [
-      "APPROVED",
-      "DECLINED",
-      "ERROR",
-      "EXPIRED",
-      "PENDING",
-      "VOIDED",
-    ];
-    if (!supportedStatuses.includes(transactionStatus)) {
-      console.warn("Wompi devolvió un estado de transacción no soportado.", {
-        status: transactionStatus,
-      });
-      return;
-    }
-
-    if (order.payment_status === "approved") {
-      await this.processPendingEmails();
-      return;
-    }
-
-    try {
-      await orderRepository.applyWompiPayment(
-        order.id,
-        transaction.id,
-        transactionStatus.toLowerCase(),
-      );
-    } catch (error) {
-      throw new WompiServiceError(
-        500,
-        "ORDER_PAYMENT_UPDATE_FAILED",
-        "No fue posible actualizar el estado del pedido.",
-        safeCause("Order payment update", error),
-      );
-    }
-    await this.processPendingEmails();
+    return order;
   }
 
   private async processPendingEmails(): Promise<void> {
     try {
-      await paymentEmailOutboxService.processPending();
+      await this.notifications.processPending();
     } catch (error) {
-      throw new WompiServiceError(
+      throw new DomainError(
         500,
         "PAYMENT_NOTIFICATION_QUEUE_FAILED",
         "No fue posible procesar la notificación del pago.",
@@ -285,5 +125,3 @@ class WompiService {
     }
   }
 }
-
-export = new WompiService();

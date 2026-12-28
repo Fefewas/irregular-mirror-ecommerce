@@ -1,5 +1,5 @@
 import Joi, { type ObjectSchema } from "joi";
-import type { UpdateOrderStatusInput } from "../types/orders";
+import type { UpdateOrderStatusInput } from "../../../domain/order";
 
 const orderStatusSchema: ObjectSchema<UpdateOrderStatusInput> =
   Joi.object<UpdateOrderStatusInput>({

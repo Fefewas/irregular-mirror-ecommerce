@@ -1,0 +1,76 @@
+import { cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { services } from "../../main/container";
+import type { Product } from "../../domain/catalog";
+import Checkout from "./Checkout";
+import { renderWithServices } from "../../test/renderWithServices";
+
+const product = {
+  id: "p1",
+  name: "Espejo Ola",
+  slug: "espejo-ola",
+  price: 100000,
+  images: [],
+} as Partial<Product> as Product;
+
+async function fillAndSubmit(response: Response) {
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response);
+  vi.stubGlobal("fetch", fetchMock);
+  services.cart.add(product, 2);
+  const { container } = renderWithServices(
+    <MemoryRouter>
+      <Checkout />
+    </MemoryRouter>,
+  );
+  const user = userEvent.setup();
+  const inputs = container.querySelectorAll<HTMLInputElement>("input[required]");
+  const values = ["Ana", "ana@example.com", "3005550101", "Calle 10", "Cali"];
+  for (const [index, value] of values.entries()) {
+    await user.type(inputs[index], value);
+  }
+  await user.click(screen.getByRole("button", { name: "Confirmar Pedido" }));
+  return fetchMock;
+}
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+describe("Checkout", () => {
+  it("muestra el aviso de carrito vacío", () => {
+    renderWithServices(
+      <MemoryRouter>
+        <Checkout />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Tu carrito está vacío")).toBeTruthy();
+  });
+
+  it("envía solo ids y cantidades: los precios los calcula la API", async () => {
+    const fetchMock = await fillAndSubmit(
+      Response.json({ success: true, data: {} }, { status: 201 }),
+    );
+
+    expect(await screen.findByText("¡Pedido Recibido!")).toBeTruthy();
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body.items).toEqual([{ product_id: "p1", quantity: 2 }]);
+    expect(services.cart.items()).toEqual([]);
+  });
+
+  it("muestra el error de la API y conserva el carrito", async () => {
+    await fillAndSubmit(
+      Response.json(
+        { error: { message: "Stock insuficiente para Espejo Ola." } },
+        { status: 409 },
+      ),
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Stock insuficiente para Espejo Ola.",
+    );
+    expect(services.cart.items()).toHaveLength(1);
+  });
+});

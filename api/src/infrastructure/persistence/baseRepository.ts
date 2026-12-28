@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "../types/database";
-import type { OrderInsert, OrderRow, OrderUpdate } from "../types/orders";
+import type { Database } from "./database.types";
+import type { OrderInsert, OrderRow, OrderUpdate } from "../../domain/order";
 
-class BaseRepository {
+export class BaseRepository {
   protected readonly supabase: SupabaseClient<Database>;
   protected readonly table: "orders";
 
@@ -50,5 +50,3 @@ class BaseRepository {
     return data;
   }
 }
-
-export = BaseRepository;

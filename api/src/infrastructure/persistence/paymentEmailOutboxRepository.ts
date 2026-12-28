@@ -1,12 +1,19 @@
-import supabase = require("../config/supabase");
-import type { PaymentEmailOutboxRow } from "../types/paymentEmailOutbox";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PaymentEmailOutboxRepository } from "../../application/ports/repositories";
+import type { Database } from "./database.types";
+import {
+  retryDelaySeconds,
+  type PaymentEmailOutboxRow,
+} from "../../domain/paymentEmailOutbox";
 
-class PaymentEmailOutboxRepository {
+export class SupabasePaymentEmailOutboxRepository implements PaymentEmailOutboxRepository {
+  constructor(private readonly supabase: SupabaseClient<Database>) {}
+
   async claimPending(
     limit: number,
     leaseSeconds: number,
   ): Promise<PaymentEmailOutboxRow[]> {
-    const { data, error } = await supabase.rpc("claim_payment_email_outbox", {
+    const { data, error } = await this.supabase.rpc("claim_payment_email_outbox", {
       p_limit: limit,
       p_lease_seconds: leaseSeconds,
     });
@@ -15,7 +22,7 @@ class PaymentEmailOutboxRepository {
   }
 
   async markSent(id: string): Promise<void> {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("payment_email_outbox")
       .update({
         status: "sent",
@@ -35,14 +42,11 @@ class PaymentEmailOutboxRepository {
   }
 
   async scheduleRetry(event: PaymentEmailOutboxRow): Promise<void> {
-    const delaySeconds = Math.min(
-      60 * 2 ** Math.min(Math.max(event.attempts - 1, 0), 10),
-      3600,
-    );
+    const delaySeconds = retryDelaySeconds(event.attempts);
     const nextAttemptAt = new Date(
       Date.now() + delaySeconds * 1000,
     ).toISOString();
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("payment_email_outbox")
       .update({
         status: "pending",
@@ -61,5 +65,3 @@ class PaymentEmailOutboxRepository {
     }
   }
 }
-
-export = new PaymentEmailOutboxRepository();

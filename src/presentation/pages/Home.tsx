@@ -3,12 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import HeroSection from "../components/home/HeroSection";
 import FeaturedProducts from "../components/home/FeaturedProducts";
 import ValueProps from "../components/home/ValueProps";
-import { getProducts } from "../services/api/products";
+
+import { useServices } from "../services";
 
 export default function Home() {
-  const { data: featuredProducts = [], isLoading } = useQuery({
+  const { products } = useServices();
+  const { data: featuredProducts = [] } = useQuery({
     queryKey: ["products", "featured"],
-    queryFn: () => getProducts({ featured: true }),
+    queryFn: () => products.list({ featured: true, active: true }),
   });
 
   return (

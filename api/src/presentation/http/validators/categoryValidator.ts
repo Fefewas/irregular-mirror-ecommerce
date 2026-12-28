@@ -1,5 +1,5 @@
 import Joi, { type ObjectSchema } from "joi";
-import type { CategoryInsert } from "../types/catalog";
+import type { CategoryInsert } from "../../../domain/catalog";
 
 type CategoryInput = Pick<CategoryInsert, "name" | "slug"> &
   Omit<CategoryInsert, "name" | "slug">;

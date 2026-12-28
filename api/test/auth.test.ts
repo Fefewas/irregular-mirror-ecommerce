@@ -12,8 +12,8 @@ process.env.ADMIN_PASSWORD = "test-password";
 
 const jwt = require("jsonwebtoken");
 const app: typeof import("../src/app") = require("../dist/app");
-const categoryService: typeof import("../src/services/categoryService") =
-  require("../dist/services/categoryService");
+const categoryService: typeof import("../src/main/container").categoryService =
+  require("../dist/main/container").categoryService;
 
 async function withServer(callback: (baseUrl: string) => Promise<void>) {
   const server = app.listen(0);
@@ -166,7 +166,7 @@ test("a valid admin token authorizes category creation", async () => {
   categoryService.create = async (category) => ({
     id: "category-1",
     ...category,
-  });
+  }) as Awaited<ReturnType<typeof originalCreate>>;
 
   try {
     await withServer(async (baseUrl) => {

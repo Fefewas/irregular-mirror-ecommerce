@@ -2,6 +2,22 @@
 
 Aplicación de tienda con frontend React/Vite y API Express en `api/`.
 
+## Arquitectura
+
+Frontend (`src/`) y API (`api/src/`) siguen Clean Architecture. Las dependencias apuntan siempre hacia el dominio.
+
+| Capa | Contiene | Puede importar |
+|---|---|---|
+| `domain/` | Entidades y reglas de negocio puras | `domain` |
+| `application/` | Casos de uso y puertos (interfaces) | `application`, `domain` |
+| `infrastructure/` | Implementaciones de los puertos: Supabase, Wompi, SMTP, JWT, `fetch`, `localStorage` | `infrastructure`, `application`, `domain` |
+| `presentation/` | HTTP con Express en la API; componentes y páginas React en el frontend | `presentation`, `application`, `domain` |
+| `main/` | Raíz de composición: conecta puertos con implementaciones | todas |
+
+En la API, `app.ts` y `server.ts` son los puntos de entrada y la composición está en `api/src/main/container.ts`. En el frontend, el punto de entrada es `src/main/main.tsx` y la interfaz recibe los servicios con `useServices()`. Las pruebas `architecture.test.ts` de cada proyecto fallan si una capa importa algo que no le corresponde.
+
+Para agregar una función: regla en `domain/`, caso de uso y puerto en `application/`, implementación en `infrastructure/`, interfaz en `presentation/` y conexión en `main/container.ts`.
+
 ## Desarrollo
 
 Instala las dependencias de ambos proyectos:
@@ -21,9 +37,22 @@ Para crear pedidos con firma de checkout configura `WOMPI_PUBLIC_KEY` y `WOMPI_I
 
 Antes de desplegar esta versión, ejecuta `api/database/migrations/20261227_payment_email_outbox.sql` en el SQL Editor de Supabase. El webhook usa la ruta existente `POST /api/wehooks/wompi`; conserva esa URL al configurarla en Wompi. Las notificaciones se guardan en una outbox y se reintentan con espera incremental. La entrega es al menos una vez: si el proceso cae después de que SMTP acepte el mensaje y antes de marcarlo enviado, el correo podría duplicarse.
 
+### Borrado lógico
+
+Eliminar un producto o una categoría lo marca con `is_deleted`. Los listados (`GET /api/products`, `GET /api/categories`) y la consulta por slug no lo devuelven. El slug sigue reservado.
+
 ### Carga de imágenes
 
 El endpoint `POST /api/products/upload-image` requiere un JWT de administrador y recibe una imagen en el campo `image` de `multipart/form-data`. Acepta JPEG, PNG y WebP, hasta 5 MB; valida el contenido del archivo además del MIME declarado. La respuesta conserva la URL en `data.url`.
+
+Verifica los tipos y ejecuta las pruebas del frontend (Vitest) con:
+
+```sh
+npm run typecheck
+npm test
+```
+
+El frontend usa TypeScript 6 porque `typescript-eslint` aún no admite la versión 7 que usa la API.
 
 Inicia el frontend y el backend en terminales separadas:
 
@@ -45,3 +74,61 @@ Verifica los tipos y ejecuta las pruebas de la API con:
 npm --prefix api run typecheck
 npm --prefix api test
 ```
+
+## Referencia: archivos retirados en la migración a TypeScript
+
+El 2026-12-28 se retiraron 36 archivos de `src/` que ningún punto de entrada importaba, en ninguno de los commits revisados. Siguen en el historial de Git; el commit `c537d91` los contiene todos. Para consultar uno sin restaurarlo:
+
+```sh
+git show c537d91:src/components/ui/carousel.jsx
+```
+
+Las rutas de estas tablas son las anteriores a la reestructuración; lo que recuperes de `components/` va ahora en `src/presentation/components/`. Estaban en JavaScript y varios no compilaban con la configuración actual (alias `@/` sin configurar o paquetes sin instalar). Si vas a necesitar un componente de `ui/`, conviene traer la versión TypeScript actual de [shadcn/ui](https://ui.shadcn.com/docs/components) en lugar de restaurar el antiguo.
+
+### Componentes que probablemente sirvan al crecer la plataforma
+
+| Archivo (bajo `src/`) | Para qué funcionaba | Cuándo recuperarlo | Nota |
+|---|---|---|---|
+| `components/ui/chart.jsx` | Contenedor, tooltip y leyenda para gráficas de `recharts` | Estadísticas de ventas en el dashboard | La API aún no entrega estadísticas |
+| `components/ui/carousel.jsx` | Carrusel deslizable con botones anterior/siguiente | Galería de producto o destacados | Requiere `embla-carousel-react` |
+| `components/ui/calendar.jsx` | Calendario para elegir fechas (`react-day-picker`) | Filtro de pedidos por fecha | Usaba una API antigua de la librería |
+| `components/ui/popover.jsx` | Panel flotante anclado a un botón | Selector de fecha, filtros | |
+| `components/ui/slider.jsx` | Control deslizante de valores | Filtro por precio | |
+| `components/ui/tabs.jsx` | Contenido en pestañas | Ficha de producto, secciones del panel | |
+| `components/ui/accodion.jsx` | Secciones plegables | Preguntas frecuentes, cuidados del producto | |
+| `components/ui/breadcrumb.jsx` | Ruta de navegación (migas de pan) | Catálogo con categorías y detalle | |
+| `components/ui/alert.jsx` | Recuadro de aviso destacado | Avisos de stock, pago o errores | |
+| `components/ui/dropdown-menu.jsx` | Menú desplegable de acciones | Acciones por fila en el panel | |
+
+### Otros componentes de interfaz
+
+| Archivo (bajo `src/components/ui/`) | Para qué funcionaba |
+|---|---|
+| `aspect-ratio.jsx` | Mantener la proporción de imágenes o video |
+| `avatar.jsx` | Foto de usuario con iniciales de respaldo |
+| `collapsible.jsx` | Mostrar y ocultar un bloque |
+| `command.jsx` | Buscador tipo paleta de comandos (`cmdk`) |
+| `context-menu.jsx` | Menú de clic derecho |
+| `drawer.jsx` | Panel inferior deslizable para móvil (`vaul`) |
+| `hover-card.jsx` | Vista previa al pasar el cursor |
+| `input-otp.jsx` | Casillas para códigos de un solo uso (`input-otp`) |
+| `menubar.jsx` | Barra de menús tipo aplicación de escritorio |
+| `navigation-menu.jsx` | Menú principal con submenús desplegables |
+| `progess.jsx` | Barra de progreso |
+| `resizable.jsx` | Paneles redimensionables; incompatible con la versión instalada de `react-resizable-panels` |
+| `scroll-area.jsx` | Zona con barra de desplazamiento personalizada |
+| `separator.jsx` | Línea divisoria |
+| `sidebar.jsx` | Barra lateral plegable completa; hoy cumple esa función `AdminLayout` |
+| `toggle.jsx`, `toggle-group.jsx` | Botones de activar/desactivar, solos o agrupados |
+| `toast.jsx`, `toaster.jsx`, `use-toast.jsx` | Sistema de notificaciones propio; la aplicación usa `sonner` |
+| `sonner.jsx` | Envoltorio de `sonner` con tema claro/oscuro; requería `next-themes` |
+
+### Autenticación y utilidades
+
+| Archivo (bajo `src/`) | Para qué funcionaba |
+|---|---|
+| `components/ProtectedRoute.jsx` | Guard de rutas basado en `AuthContext`, un módulo que no existía; hoy lo cubre `AdminRoute` |
+| `components/UserNotRegisteredError.jsx` | Pantalla de "acceso restringido" para usuarios no registrados |
+| `components/GoogleIcon.jsx` | Logo de Google para un botón de inicio de sesión |
+| `hooks/use-mobile.jsx` | Detectar pantallas de menos de 768 px; lo usaba `sidebar` |
+| `lib/app-params.js` | Leer parámetros de la URL (`access_token`, `from_url`) y guardarlos en `localStorage` |

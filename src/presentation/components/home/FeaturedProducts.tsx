@@ -4,8 +4,9 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "../ui/button";
 import ProductCard from "../products/ProductCard";
 import { motion } from "framer-motion";
+import type { CatalogProduct } from "../../../domain/catalog";
 
-export default function FeaturedProducts({ products }) {
+export default function FeaturedProducts({ products }: { products: CatalogProduct[] }) {
   if (!products || products.length === 0) return null;
 
   return (

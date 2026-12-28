@@ -5,6 +5,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["test/**/*.ts"],
+  "include": ["test/**/*.ts", "src/presentation/http/types/express.d.ts"],
   "exclude": ["node_modules", "dist"]
 }

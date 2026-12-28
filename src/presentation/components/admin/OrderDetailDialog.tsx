@@ -17,8 +17,9 @@ import {
 } from "../ui/select";
 import { Loader2 } from "lucide-react";
 import { formatCOP } from "../../lib/formatCurrency";
+import type { Order, OrderStatus } from "../../../domain/order";
 
-const ORDER_STATUSES = [
+const ORDER_STATUSES: OrderStatus[] = [
   "pendiente",
   "pagado",
   "enviado",
@@ -26,25 +27,31 @@ const ORDER_STATUSES = [
   "cancelado",
 ];
 
+type OrderDetailDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  order: Order | null;
+  onSave: (status: OrderStatus) => Promise<void>;
+};
+
 export default function OrderDetailDialog({
   open,
   onOpenChange,
   order,
   onSave,
-}) {
+}: OrderDetailDialogProps) {
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState("pendiente");
+  const [status, setStatus] = useState<OrderStatus>("pendiente");
 
   useEffect(() => {
     if (order) setStatus(order.status || "pendiente");
   }, [order, open]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSaving(true);
     try {
       await onSave(status);
-      onOpenChange(false);
     } finally {
       setSaving(false);
     }
@@ -163,7 +170,7 @@ export default function OrderDetailDialog({
           {/* Cambiar estado */}
           <div>
             <Label className="font-body">Estado del pedido</Label>
-            <Select value={status} onValueChange={setStatus}>
+            <Select value={status} onValueChange={(value) => setStatus(value as OrderStatus)}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue />
               </SelectTrigger>

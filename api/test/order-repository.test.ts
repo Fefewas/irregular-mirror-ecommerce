@@ -1,7 +1,9 @@
 import assert = require("node:assert/strict");
 import { test } from "node:test";
 
-const BaseRepository = require("../dist/repositories/baseRepository");
+const {
+  BaseRepository,
+} = require("../dist/infrastructure/persistence/baseRepository");
 
 function createSupabaseStub(result: { data: unknown; error: Error | null }) {
   const calls: Array<[string, ...unknown[]]> = [];

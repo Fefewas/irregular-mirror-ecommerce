@@ -1,0 +1,223 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+import { setAdminToken } from "../infrastructure/storage/session";
+import { fakeToken } from "../test/fakeToken";
+import type { CatalogProduct } from "../domain/catalog";
+import type { Order } from "../domain/order";
+
+const product: CatalogProduct = {
+  id: "p1",
+  name: "Espejo Ola",
+  slug: "espejo-ola",
+  description: null,
+  short_description: null,
+  price: 100000,
+  compare_at_price: null,
+  category_id: null,
+  categories: null,
+  images: [],
+  shape: null,
+  dimensions: null,
+  material: null,
+  weight: null,
+  stock: 3,
+  is_featured: true,
+  is_active: true,
+  is_deleted: false,
+  created_at: "2026-12-01T00:00:00.000Z",
+};
+
+const order: Order = {
+  id: "o1",
+  order_number: "IM-1",
+  status: "pendiente",
+  payment_status: "pending",
+  payment_reference: null,
+  customer_name: "Ana",
+  customer_email: "ana@example.com",
+  customer_phone: "3005550101",
+  shipping_address: "Calle 10",
+  shipping_city: "Cali",
+  shipping_department: null,
+  shipping_notes: null,
+  items: [],
+  subtotal: 100000,
+  shipping_cost: 0,
+  total: 100000,
+  created_at: "2026-12-01T00:00:00.000Z",
+};
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("scrollTo", () => {});
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      const data = url.includes("/orders")
+        ? [order]
+        : url.includes("/categories")
+          ? []
+          : [product];
+      return Response.json({ success: true, data });
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+function open(path: string) {
+  window.history.pushState({}, "", path);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <App />
+    </QueryClientProvider>,
+  );
+}
+
+describe("rutas de la aplicación", () => {
+  it.each([
+    ["/", "Piezas selectas"],
+    ["/catalogo", "Espejo Ola"],
+    ["/producto/espejo-ola", "Agregar al Carrito"],
+    ["/nosotros", "Nuestra Historia"],
+    ["/checkout", "Tu carrito está vacío"],
+    ["/no-existe", "Page Not Found"],
+    ["/admin", "Iniciar sesión|Welcome back"],
+  ])("renderiza %s", async (path, text) => {
+    open(path);
+    expect((await screen.findAllByText(new RegExp(text))).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["/admin", "Atención requerida"],
+    ["/admin/productos", "Espejo Ola"],
+    ["/admin/categorias", "No hay categorías. Crea la primera."],
+    ["/admin/pedidos", "IM-1"],
+  ])("renderiza %s con sesión de administrador", async (path, text) => {
+    setAdminToken(fakeToken(3600));
+    open(path);
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+});
+
+describe("consultas de la tienda", () => {
+  it.each(["/", "/catalogo"])("%s pide solo productos activos", async (path) => {
+    open(path);
+    await screen.findAllByText("Espejo Ola");
+
+    const urls = vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+    const productUrls = urls.filter((url) => url.includes("/products"));
+    expect(productUrls.every((url) => url.includes("active=true"))).toBe(true);
+  });
+
+  it("filtra por el id de la categoría, no por el slug", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      Response.json({
+        success: true,
+        data: String(input).includes("/categories")
+          ? [{ id: "c1", name: "Redondos", slug: "redondos" }]
+          : [product],
+      }),
+    );
+    open("/catalogo");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Redondos" }),
+    );
+
+    await vi.waitFor(() =>
+      expect(
+        vi.mocked(fetch).mock.calls.some(([input]) =>
+          String(input).includes("category=c1"),
+        ),
+      ).toBe(true),
+    );
+  });
+});
+
+describe("mutaciones administrativas", () => {
+  function lastMutation() {
+    const call = vi
+      .mocked(fetch)
+      .mock.calls.find(([, init]) => init?.method && init.method !== "GET");
+    return (
+      call && {
+        url: String(call[0]),
+        method: call[1]?.method,
+        body: call[1]?.body && JSON.parse(String(call[1].body)),
+        authorization: (call[1]?.headers as Headers).get("Authorization"),
+      }
+    );
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    setAdminToken(fakeToken(3600));
+  });
+
+  it("edita un producto con PUT autenticado", async () => {
+    open("/admin/productos");
+    const user = userEvent.setup();
+    const row = (await screen.findByText("Espejo Ola")).closest("tr")!;
+    await user.click(within(row).getAllByRole("button")[0]);
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(await screen.findByText("Producto actualizado correctamente.")).toBeTruthy();
+    expect(lastMutation()).toMatchObject({
+      url: "http://api.test/api/products/p1",
+      method: "PUT",
+      body: { name: "Espejo Ola", price: 100000, category_id: null },
+      authorization: expect.stringMatching(/^Bearer /),
+    });
+  });
+
+  it("elimina un producto tras confirmar", async () => {
+    open("/admin/productos");
+    const user = userEvent.setup();
+    const row = (await screen.findByText("Espejo Ola")).closest("tr")!;
+    await user.click(within(row).getAllByRole("button")[1]);
+    await user.click(screen.getByRole("button", { name: "Eliminar" }));
+
+    expect(await screen.findByText("Producto eliminado correctamente.")).toBeTruthy();
+    expect(lastMutation()).toMatchObject({
+      url: "http://api.test/api/products/p1",
+      method: "PATCH",
+      body: { is_deleted: true },
+    });
+  });
+
+  it("actualiza el estado de un pedido", async () => {
+    open("/admin/pedidos");
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("IM-1"));
+    await user.click(screen.getByRole("button", { name: "Guardar estado" }));
+
+    expect(await screen.findByText("Estado actualizado")).toBeTruthy();
+    expect(lastMutation()).toMatchObject({
+      url: "http://api.test/api/orders/o1/status",
+      method: "PATCH",
+      body: { status: "pendiente" },
+      authorization: expect.stringMatching(/^Bearer /),
+    });
+  });
+});

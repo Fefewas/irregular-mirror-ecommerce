@@ -11,6 +11,15 @@ import {
 } from "../ui/alert-dialog";
 import { Loader2 } from "lucide-react";
 
+type DeleteConfirmDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: string;
+  loading?: boolean;
+  onConfirm: () => void | Promise<void>;
+};
+
 export default function DeleteConfirmDialog({
   open,
   onOpenChange,
@@ -18,7 +27,7 @@ export default function DeleteConfirmDialog({
   description,
   loading,
   onConfirm,
-}) {
+}: DeleteConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -29,7 +38,10 @@ export default function DeleteConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <AlertDialogAction
-            onClick={onConfirm}
+            onClick={(event) => {
+              event.preventDefault();
+              void onConfirm();
+            }}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             disabled={loading}
           >

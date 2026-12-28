@@ -31,14 +31,14 @@ Migrar la aplicación gradualmente a TypeScript, primero la API (`api/`) y luego
   - [x] Pagos Wompi y correo — [api-06-pagos.md](./api-06-pagos.md)
   - [x] Cierre del backend — [api-07-cierre.md](./api-07-cierre.md)
 - **Frontend (`src/`), después de completar el backend:**
-  - [ ] Base React/TypeScript — [frontend-01-base.md](./frontend-01-base.md)
-  - [ ] Descubrimiento y detalle de productos — [frontend-02-catalogo.md](./frontend-02-catalogo.md)
-  - [ ] Login y acceso administrativo — [frontend-03-auth-admin.md](./frontend-03-auth-admin.md)
-  - [ ] Administración de catálogo e imágenes — [frontend-04-catalogo-admin.md](./frontend-04-catalogo-admin.md)
-  - [ ] Carrito, checkout y pago — [frontend-05-checkout.md](./frontend-05-checkout.md)
-  - [ ] Pedidos y dashboard administrativo — [frontend-06-pedidos-admin.md](./frontend-06-pedidos-admin.md)
-  - [ ] Páginas y componentes restantes — [frontend-07-resto.md](./frontend-07-resto.md)
-  - [ ] Cierre del frontend — [frontend-08-cierre.md](./frontend-08-cierre.md)
+  - [x] Base React/TypeScript — [frontend-01-base.md](./frontend-01-base.md)
+  - [x] Descubrimiento y detalle de productos — [frontend-02-catalogo.md](./frontend-02-catalogo.md)
+  - [x] Login y acceso administrativo — [frontend-03-auth-admin.md](./frontend-03-auth-admin.md)
+  - [x] Administración de catálogo e imágenes — [frontend-04-catalogo-admin.md](./frontend-04-catalogo-admin.md)
+  - [x] Carrito, checkout y pago — [frontend-05-checkout.md](./frontend-05-checkout.md)
+  - [x] Pedidos y dashboard administrativo — [frontend-06-pedidos-admin.md](./frontend-06-pedidos-admin.md)
+  - [x] Páginas y componentes restantes — [frontend-07-resto.md](./frontend-07-resto.md)
+  - [~] Cierre del frontend — [frontend-08-cierre.md](./frontend-08-cierre.md)
 
 ## Reglas de secuencia
 

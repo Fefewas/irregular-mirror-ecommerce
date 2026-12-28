@@ -1,5 +1,3 @@
-import type { StringValue } from "ms";
-
 export interface LoginCredentials {
   username: string;
   password: string;
@@ -12,5 +10,5 @@ export interface AuthenticatedUser {
 
 export interface LoginResult {
   token: string;
-  expiresIn: StringValue;
+  expiresIn: string;
 }

@@ -4,7 +4,7 @@ import { Button } from "../ui/button";
 import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 
-export default function HeroSection({ heroImage }) {
+export default function HeroSection({ heroImage }: { heroImage?: string }) {
   return (
     <section className="relative min-h-screen flex items-center overflow-hidden">
       {/* Background gradient */}

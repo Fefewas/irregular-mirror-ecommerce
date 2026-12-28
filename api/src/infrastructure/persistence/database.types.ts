@@ -3,9 +3,9 @@ import type {
   CategoryRow,
   ProductInsert,
   ProductRow,
-} from "./catalog";
-import type { OrderInsert, OrderRow, OrderUpdate } from "./orders";
-import type { PaymentEmailOutboxRow } from "./paymentEmailOutbox";
+} from "../../domain/catalog";
+import type { OrderInsert, OrderRow, OrderUpdate } from "../../domain/order";
+import type { PaymentEmailOutboxRow } from "../../domain/paymentEmailOutbox";
 
 export interface Database {
   public: {

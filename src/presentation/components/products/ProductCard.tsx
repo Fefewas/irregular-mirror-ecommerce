@@ -2,8 +2,14 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { formatCOP } from '../../lib/formatCurrency';
+import type { CatalogProduct } from '../../../domain/catalog';
 
-export default function ProductCard({ product, featured = false }) {
+type ProductCardProps = {
+  product: CatalogProduct;
+  featured?: boolean;
+};
+
+export default function ProductCard({ product, featured = false }: ProductCardProps) {
   const imageUrl = product.images?.[0];
 
   return (

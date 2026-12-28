@@ -13,12 +13,12 @@ process.env.WOMPI_INTEGRITY_KEY = "test-only-integrity-key";
 
 const jwt = require("jsonwebtoken");
 const app: typeof import("../src/app") = require("../dist/app");
-const orderRepository: typeof import("../src/repositories/orderRepository") =
-  require("../dist/repositories/orderRepository");
-const productRepository: typeof import("../src/repositories/productRepository") =
-  require("../dist/repositories/productRepository");
-const orderService: typeof import("../src/services/orderService") =
-  require("../dist/services/orderService");
+const orderRepository: typeof import("../src/main/container").orderRepository =
+  require("../dist/main/container").orderRepository;
+const productRepository: typeof import("../src/main/container").productRepository =
+  require("../dist/main/container").productRepository;
+const orderService: typeof import("../src/main/container").orderService =
+  require("../dist/main/container").orderService;
 
 const productId = "60d2a52b-8848-4a7f-bddd-7eb2bb99a124";
 const customerDetails = {
@@ -85,7 +85,7 @@ test("order creation totals server-side product prices and Wompi amount", async 
         is_active: true,
         images: ["https://example.invalid/image.png"],
       },
-    ];
+    ] as Awaited<ReturnType<typeof originalFindByIds>>;
   };
   orderRepository.create = async (order) => {
     insertedOrder = order;
@@ -94,7 +94,7 @@ test("order creation totals server-side product prices and Wompi amount", async 
       payment_reference: null,
       created_at: "2026-12-27T00:00:00.000Z",
       ...order,
-    };
+    } as Awaited<ReturnType<typeof originalCreate>>;
   };
 
   try {
@@ -111,9 +111,9 @@ test("order creation totals server-side product prices and Wompi amount", async 
       const body = await response.json();
       assert.equal(body.success, true);
       assert.deepEqual(queriedProductIds, [productId]);
-      assert.equal(insertedOrder.subtotal, 375000);
-      assert.equal(insertedOrder.shipping_cost, 0);
-      assert.equal(insertedOrder.total, 375000);
+      assert.equal(insertedOrder?.subtotal, 375000);
+      assert.equal(insertedOrder?.shipping_cost, 0);
+      assert.equal(insertedOrder?.total, 375000);
       assert.equal(body.data.order.items[0].price, 125000);
       assert.equal(body.data.wompi.amountInCents, 37500000);
       assert.equal(body.data.wompi.currency, "COP");
@@ -164,23 +164,23 @@ test("order creation rejects unavailable and over-stock products without persist
         is_active: false,
         is_deleted: false,
         images: [],
-      };
+      } as unknown as NonNullable<typeof currentProduct>;
       const inactiveProduct = await createOrderRequest(baseUrl, {
         ...customerDetails,
         items: [{ product_id: productId, quantity: 1 }],
       });
       assert.equal(inactiveProduct.status, 409);
 
-      currentProduct.is_active = true;
-      currentProduct.is_deleted = true;
+      currentProduct!.is_active = true;
+      currentProduct!.is_deleted = true;
       const deletedProduct = await createOrderRequest(baseUrl, {
         ...customerDetails,
         items: [{ product_id: productId, quantity: 1 }],
       });
       assert.equal(deletedProduct.status, 409);
 
-      currentProduct.is_deleted = false;
-      currentProduct.stock = 3;
+      currentProduct!.is_deleted = false;
+      currentProduct!.stock = 3;
       const duplicateItemsExceedStock = await createOrderRequest(baseUrl, {
         ...customerDetails,
         items: [
@@ -210,7 +210,7 @@ test("order creation surfaces persistence failures", async () => {
       is_deleted: false,
       images: [],
     },
-  ];
+  ] as unknown as Awaited<ReturnType<typeof originalFindByIds>>;
   orderRepository.create = async () => {
     throw new Error("database write failed");
   };
@@ -264,8 +264,10 @@ test("order creation hides product lookup failures", async () => {
 test("authorized administrators can list and retrieve orders", async () => {
   const originalGetAll = orderService.getAll;
   const originalGetById = orderService.getById;
-  orderService.getAll = async () => [{ id: "order-1" }];
-  orderService.getById = async (id) => ({ id });
+  orderService.getAll = async () =>
+    [{ id: "order-1" }] as Awaited<ReturnType<typeof originalGetAll>>;
+  orderService.getById = async (id) =>
+    ({ id }) as Awaited<ReturnType<typeof originalGetById>>;
 
   try {
     await withServer(async (baseUrl) => {
@@ -291,7 +293,7 @@ test("admin can update order status with the status-only request contract", asyn
   let received: { id: string; status: string } | undefined;
   orderService.updateStatus = async (id, status) => {
     received = { id, status };
-    return { id, status };
+    return { id, status } as Awaited<ReturnType<typeof originalUpdateStatus>>;
   };
 
   try {

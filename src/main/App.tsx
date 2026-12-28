@@ -1,26 +1,38 @@
-import Home from "./pages/Home";
-import Catalog from "./pages/Catalog";
-import StoreLayout from "./components/layout/StoreLayout";
+import Home from "../presentation/pages/Home";
+import Catalog from "../presentation/pages/Catalog";
+import StoreLayout from "../presentation/components/layout/StoreLayout";
 
-import { BrowserRouter as Router, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter as Router,
+  Navigate,
+  Route,
+  Routes,
+} from "react-router-dom";
+import { Toaster } from "sonner";
+import ScrollToTop from "../presentation/components/ScrollToTop";
 
-import ProductDetail from "./pages/ProductDetail";
-import About from "./pages/About";
-import Checkout from "./pages/Checkout";
-import PageNotFound from "./lib/PageNotFound";
+import ProductDetail from "../presentation/pages/ProductDetail";
+import About from "../presentation/pages/About";
+import Checkout from "../presentation/pages/Checkout";
+import PageNotFound from "../presentation/pages/PageNotFound";
 
 // Admin
-import Login from "./pages/Login";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminProducts from "./pages/admin/AdminProducts";
-import AdminCategories from "./pages/admin/AdminCategories";
-import AdminOrders from "./pages/admin/AdminOrders";
-import AdminLayout from "./components/admin/AdminLayout";
-import AdminRoute from "./components/auth/AdminRoute";
+import Login from "../presentation/pages/Login";
+import AdminDashboard from "../presentation/pages/admin/AdminDashboard";
+import AdminProducts from "../presentation/pages/admin/AdminProducts";
+import AdminCategories from "../presentation/pages/admin/AdminCategories";
+import AdminOrders from "../presentation/pages/admin/AdminOrders";
+import AdminLayout from "../presentation/components/admin/AdminLayout";
+import AdminRoute from "../presentation/components/auth/AdminRoute";
+import { ServicesContext } from "../presentation/services";
+import { services } from "./container";
 
 function App() {
   return (
+    <ServicesContext value={services}>
     <Router>
+      <ScrollToTop />
+      <Toaster richColors position="top-right" />
       <Routes>
         {/* PUBLIC ROUTES */}
 
@@ -46,6 +58,7 @@ function App() {
             </AdminRoute>
           }
         >
+          <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="productos" element={<AdminProducts />} />
           <Route path="categorias" element={<AdminCategories />} />
@@ -57,6 +70,7 @@ function App() {
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </Router>
+    </ServicesContext>
   );
 }
 

@@ -25,3 +25,4 @@
 - **Fecha de inicio/cierre:** 2026-12-27 / 2026-12-27
 - **Comandos y resultados:** `npm --prefix api run typecheck` pasó; `npm --prefix api test` compiló y pasó 42 pruebas, incluido `GET /` en la app compilada; `git diff --check` pasó; búsqueda de `api/src/**/*.js` sin coincidencias.
 - **Bloqueos/defectos preexistentes:** la migración SQL `20261227_payment_email_outbox.sql` aún requiere aplicación manual y validación en Supabase antes del despliegue; no se probó con servicios reales.
+- **Revisión 2026-12-28:** `npm --prefix api run typecheck` fallaba en `tsconfig.test.json` (mocks incompletos y `express.d.ts` sin incluir). Se corrigió solo en tipos de pruebas; typecheck y 42 pruebas pasan.

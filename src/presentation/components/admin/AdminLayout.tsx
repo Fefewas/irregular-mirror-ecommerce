@@ -9,10 +9,10 @@ import {
 } from "lucide-react";
 
 const navItems = [
-  { label: "Resumen", path: "/admin", icon: LayoutDashboard },
-  { label: "Productos", path: "/admin/products", icon: Package },
-  { label: "Categorías", path: "/admin/categories", icon: FolderTree },
-  { label: "Pedidos", path: "/admin/orders", icon: ShoppingBag },
+  { label: "Resumen", path: "/admin/dashboard", icon: LayoutDashboard },
+  { label: "Productos", path: "/admin/productos", icon: Package },
+  { label: "Categorías", path: "/admin/categorias", icon: FolderTree },
+  { label: "Pedidos", path: "/admin/pedidos", icon: ShoppingBag },
 ];
 
 export default function AdminLayout() {
@@ -33,10 +33,7 @@ export default function AdminLayout() {
         <nav className="flex-1 p-4 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active =
-              location.pathname === item.path ||
-              (item.path !== "/admin" &&
-                location.pathname.startsWith(item.path));
+            const active = location.pathname.startsWith(item.path);
             return (
               <Link
                 key={item.path}
@@ -72,10 +69,7 @@ export default function AdminLayout() {
         <div className="flex gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active =
-              location.pathname === item.path ||
-              (item.path !== "/admin" &&
-                location.pathname.startsWith(item.path));
+            const active = location.pathname.startsWith(item.path);
             return (
               <Link
                 key={item.path}

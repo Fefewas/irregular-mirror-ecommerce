@@ -1,17 +1,22 @@
-import type { CategoryInsert, CategoryRow } from "../types/catalog";
-import supabase = require("../config/supabase");
+import type { CategoryInsert, CategoryRow } from "../../domain/catalog";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CategoryRepository } from "../../application/ports/repositories";
+import type { Database } from "./database.types";
 
-class CategoryRepository {
+export class SupabaseCategoryRepository implements CategoryRepository {
+  constructor(private readonly supabase: SupabaseClient<Database>) {}
+
   async findAll(): Promise<CategoryRow[]> {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("categories")
-      .select("*");
+      .select("*")
+      .not("is_deleted", "is", true);
     if (error) throw error;
     return data;
   }
 
   async findById(id: string): Promise<CategoryRow> {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("categories")
       .select("*")
       .eq("id", id)
@@ -21,7 +26,7 @@ class CategoryRepository {
   }
 
   async create(payload: CategoryInsert): Promise<CategoryRow> {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("categories")
       .insert(payload)
       .select("*")
@@ -34,7 +39,7 @@ class CategoryRepository {
     id: string,
     payload: Partial<CategoryInsert>,
   ): Promise<CategoryRow> {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("categories")
       .update(payload)
       .eq("id", id)
@@ -45,7 +50,7 @@ class CategoryRepository {
   }
 
   async delete(id: string): Promise<void> {
-    const { error } = await supabase
+    const { error } = await this.supabase
       .from("categories")
       .update({ is_deleted: true })
       .eq("id", id);
@@ -53,7 +58,7 @@ class CategoryRepository {
   }
 
   async findBySlug(slug: string): Promise<CategoryRow | null> {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("categories")
       .select("*")
       .eq("slug", slug)
@@ -62,5 +67,3 @@ class CategoryRepository {
     return data;
   }
 }
-
-export = new CategoryRepository();

@@ -19,17 +19,41 @@ import {
   SelectValue,
 } from "../ui/select";
 import { Loader2 } from "lucide-react";
+import { slugify } from "../../../domain/slugify";
+import type { Category, Product, ProductInput, ProductShape } from "../../../domain/catalog";
 
-const SHAPES = ["orgánico", "geométrico", "oversized", "clásico"];
+const SHAPES: ProductShape[] = [
+  "orgánico",
+  "geométrico",
+  "oversized",
+  "clásico",
+];
 
-function slugify(text) {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
+type ProductForm = {
+  name: string;
+  slug: string;
+  short_description: string;
+  description: string;
+  price: number | string;
+  compare_at_price: number | string;
+  category_id: string;
+  images: string;
+  shape: ProductShape;
+  dimensions: string;
+  material: string;
+  weight: number | string;
+  stock: number | string;
+  is_featured: boolean;
+  is_active: boolean;
+};
+
+type ProductFormDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  product: Product | null;
+  categories: Category[];
+  onSave: (payload: ProductInput) => Promise<void>;
+};
 
 export default function ProductFormDialog({
   open,
@@ -37,10 +61,10 @@ export default function ProductFormDialog({
   product,
   categories,
   onSave,
-}) {
+}: ProductFormDialogProps) {
   const isEdit = Boolean(product);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<ProductForm>({
     name: "",
     slug: "",
     short_description: "",
@@ -98,23 +122,24 @@ export default function ProductFormDialog({
     }
   }, [product, open]);
 
-  const set = (field, value) =>
+  const set = <K extends keyof ProductForm>(field: K, value: ProductForm[K]) =>
     setForm((prev) => {
       const next = { ...prev, [field]: value };
-      if (field === "name" && !isEdit) next.slug = slugify(value);
+      if (field === "name" && !isEdit) next.slug = slugify(String(value));
       return next;
     });
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSaving(true);
-    const payload = {
+    const payload: ProductInput = {
       ...form,
+      category_id: form.category_id || null,
       price: Number(form.price) || 0,
       compare_at_price: form.compare_at_price
         ? Number(form.compare_at_price)
-        : undefined,
-      weight: form.weight ? Number(form.weight) : undefined,
+        : null,
+      weight: form.weight ? Number(form.weight) : null,
       stock: Number(form.stock) || 0,
       images: form.images
         .split("\n")
@@ -123,7 +148,6 @@ export default function ProductFormDialog({
     };
     try {
       await onSave(payload);
-      onOpenChange(false);
     } finally {
       setSaving(false);
     }
@@ -234,7 +258,7 @@ export default function ProductFormDialog({
             </div>
             <div>
               <Label>Forma</Label>
-              <Select value={form.shape} onValueChange={(v) => set("shape", v)}>
+              <Select value={form.shape} onValueChange={(v) => set("shape", v as ProductShape)}>
                 <SelectTrigger className="mt-1.5">
                   <SelectValue />
                 </SelectTrigger>

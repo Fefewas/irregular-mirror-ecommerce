@@ -18,16 +18,16 @@ const wompiEventsKey = "test-only-events-key";
 
 const axios = require("axios");
 const app: typeof import("../src/app") = require("../dist/app");
-const orderRepository: typeof import("../src/repositories/orderRepository") =
-  require("../dist/repositories/orderRepository");
-const emailService: typeof import("../src/services/emailService") =
-  require("../dist/services/emailService");
-const paymentEmailOutboxRepository: typeof import("../src/repositories/paymentEmailOutboxRepository") =
-  require("../dist/repositories/paymentEmailOutboxRepository");
-const paymentEmailOutboxService: typeof import("../src/services/paymentEmailOutboxService") =
-  require("../dist/services/paymentEmailOutboxService");
+const orderRepository: typeof import("../src/main/container").orderRepository =
+  require("../dist/main/container").orderRepository;
+const emailService: typeof import("../src/main/container").emailService =
+  require("../dist/main/container").emailService;
+const paymentEmailOutboxRepository: typeof import("../src/main/container").paymentEmailOutboxRepository =
+  require("../dist/main/container").paymentEmailOutboxRepository;
+const paymentEmailOutboxService: typeof import("../src/main/container").paymentEmailOutboxService =
+  require("../dist/main/container").paymentEmailOutboxService;
 
-const order = {
+const order: import("../src/domain/order").OrderRow = {
   id: "order-1",
   order_number: "IM-20261227-ABC123",
   status: "pendiente",
@@ -78,7 +78,7 @@ function signedWebhook(
     .map((property) =>
       property
         .split(".")
-        .reduce((value, key) => {
+        .reduce<unknown>((value, key) => {
           if (typeof value !== "object" || value === null || !(key in value)) {
             return undefined;
           }
@@ -423,8 +423,8 @@ test("payment outbox sends and marks claimed notifications as sent", async () =>
   const event = {
     id: "outbox-1",
     order_id: "order-1",
-    event_type: "payment_approved",
-    status: "processing",
+    event_type: "payment_approved" as const,
+    status: "processing" as const,
     attempts: 1,
     next_attempt_at: "2026-12-27T00:00:00.000Z",
     locked_until: "2026-12-27T00:05:00.000Z",
@@ -464,8 +464,8 @@ test("payment outbox schedules failed email delivery for retry", async () => {
   const event = {
     id: "outbox-2",
     order_id: "order-1",
-    event_type: "payment_approved",
-    status: "processing",
+    event_type: "payment_approved" as const,
+    status: "processing" as const,
     attempts: 2,
     next_attempt_at: "2026-12-27T00:00:00.000Z",
     locked_until: "2026-12-27T00:05:00.000Z",
@@ -497,7 +497,7 @@ test("payment outbox schedules failed email delivery for retry", async () => {
 
 test("payment email escapes customer-controlled HTML", async () => {
   const originalSend = emailService.sendEmail;
-  let sentMessage;
+  let sentMessage: string | undefined;
   emailService.sendEmail = async (_to, _subject, html) => {
     sentMessage = html;
   };

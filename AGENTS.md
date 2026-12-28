@@ -22,9 +22,15 @@ Estas instrucciones aplican a este repositorio. Consulta la guía específica de
 - La configuración local vive en archivos `.env`; no compartas sus valores ni los incluyas en cambios.
 - Mantén los cambios dentro del área solicitada y sigue los patrones existentes.
 
+## Arquitectura
+
+- Frontend y API usan Clean Architecture (`domain`, `application`, `infrastructure`, `presentation`, `main`); ver "Arquitectura" en el README.
+- `domain` y `application` no importan paquetes externos ni capas exteriores. La presentación no importa infraestructura.
+- Conecta implementaciones solo en `main/container.ts`. Las pruebas `architecture.test.ts` verifican estas reglas.
+
 ## Validación
 
-- Frontend: `npm run build` y `npm run lint`.
+- Frontend: `npm run typecheck`, `npm test` (Vitest), `npm run build` y `npm run lint`.
 - API: `npm --prefix api run typecheck` y `npm --prefix api test`; el script de pruebas compila y ejecuta los casos existentes con `node:test`.
 - Usa `node --check` para archivos JavaScript modificados cuando no queden cubiertos por la suite.
 - El lint puede reportar problemas preexistentes del frontend. Distingue esos resultados de errores introducidos por el cambio y no amplíes el alcance para corregirlos sin necesidad.

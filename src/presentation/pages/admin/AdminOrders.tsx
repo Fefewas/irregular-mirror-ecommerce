@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Loader2, Search, Eye } from "lucide-react";
 import { toast } from "sonner";
 import OrderDetailDialog from "../../components/admin/OrderDetailDialog";
 import { formatCOP } from "../../lib/formatCurrency";
-import { getOrders, updateOrderStatus } from "../../services/api/orders";
+import { errorMessage } from "../../lib/errorMessage";
+import type { Order, OrderStatus } from "../../../domain/order";
 
 const STATUS_FILTERS = [
   "todos",
@@ -17,7 +17,7 @@ const STATUS_FILTERS = [
   "cancelado",
 ];
 
-const STATUS_STYLES = {
+const STATUS_STYLES: Record<OrderStatus, string> = {
   pendiente: "bg-amber-100 text-amber-700",
   pagado: "bg-blue-100 text-blue-700",
   enviado: "bg-purple-100 text-purple-700",
@@ -25,12 +25,15 @@ const STATUS_STYLES = {
   cancelado: "bg-red-100 text-red-700",
 };
 
+import { useServices } from "../../services";
+
 export default function AdminOrders() {
+  const services = useServices();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState<Order | null>(null);
 
   const {
     data: orders = [],
@@ -38,7 +41,7 @@ export default function AdminOrders() {
     error,
   } = useQuery({
     queryKey: ["admin-orders"],
-    queryFn: getOrders,
+    queryFn: () => services.orders.list(),
   });
 
   const filtered = orders.filter((order) => {
@@ -56,11 +59,11 @@ export default function AdminOrders() {
     return matchStatus && matchSearch;
   });
 
-  const handleSave = async (newStatus) => {
+  const handleSave = async (newStatus: OrderStatus) => {
     if (!selected) return;
 
     try {
-      await updateOrderStatus(selected.id, newStatus);
+      await services.orders.updateStatus(selected.id, newStatus);
 
       toast.success("Estado actualizado");
 
@@ -73,7 +76,7 @@ export default function AdminOrders() {
       console.error("Error actualizando estado:", error);
 
       toast.error(
-        error.message || "No se pudo actualizar el estado del pedido.",
+        errorMessage(error, "No se pudo actualizar el estado del pedido."),
       );
     }
   };

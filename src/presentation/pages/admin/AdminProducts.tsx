@@ -11,22 +11,20 @@ import DeleteConfirmDialog from "../../components/admin/DeleteConfirmDialog";
 
 import { formatCOP } from "../../lib/formatCurrency";
 
-import {
-  getProducts,
-  createProduct,
-  updateProduct,
-  deleteProduct,
-} from "../../services/api/products";
+import { errorMessage } from "../../lib/errorMessage";
+import type { Product, ProductInput } from "../../../domain/catalog";
 
-import { getCategories } from "../../services/api/categories";
+
+import { useServices } from "../../services";
 
 export default function AdminProducts() {
+  const services = useServices();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [deleting, setDeleting] = useState<Product | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   // Productos
@@ -36,7 +34,7 @@ export default function AdminProducts() {
     error: productsError,
   } = useQuery({
     queryKey: ["admin-products"],
-    queryFn: getProducts,
+    queryFn: () => services.products.list(),
   });
 
   // Categorías
@@ -46,7 +44,7 @@ export default function AdminProducts() {
     error: categoriesError,
   } = useQuery({
     queryKey: ["categories"],
-    queryFn: getCategories,
+    queryFn: () => services.categories.list(),
   });
 
   const isLoading = productsLoading || categoriesLoading;
@@ -82,13 +80,13 @@ export default function AdminProducts() {
   /*
    * Crear / editar producto
    */
-  const handleSave = async (payload) => {
+  const handleSave = async (payload: ProductInput) => {
     try {
       if (editing) {
-        await updateProduct(editing.id, payload);
+        await services.products.update(editing.id, payload);
         toast.success("Producto actualizado correctamente.");
       } else {
-        await createProduct(payload);
+        await services.products.create(payload);
         toast.success("Producto creado correctamente.");
       }
 
@@ -113,7 +111,7 @@ export default function AdminProducts() {
     } catch (error) {
       console.error("Error guardando producto:", error);
 
-      toast.error(error.message || "No se pudo guardar el producto.");
+      toast.error(errorMessage(error, "No se pudo guardar el producto."));
     }
   };
 
@@ -126,7 +124,7 @@ export default function AdminProducts() {
     setDeleteLoading(true);
 
     try {
-      await deleteProduct(deleting.id);
+      await services.products.remove(deleting.id);
 
       toast.success("Producto eliminado correctamente.");
 
@@ -142,7 +140,7 @@ export default function AdminProducts() {
     } catch (error) {
       console.error("Error eliminando producto:", error);
 
-      toast.error(error.message || "No se pudo eliminar el producto.");
+      toast.error(errorMessage(error, "No se pudo eliminar el producto."));
     } finally {
       setDeleteLoading(false);
     }
@@ -277,7 +275,7 @@ export default function AdminProducts() {
 
                     {/* Categoría */}
                     <td className="px-4 py-3 hidden md:table-cell text-muted-foreground">
-                      {categoryMap[product.category_id] || "—"}
+                      {(product.category_id && categoryMap[product.category_id]) || "—"}
                     </td>
 
                     {/* Forma */}

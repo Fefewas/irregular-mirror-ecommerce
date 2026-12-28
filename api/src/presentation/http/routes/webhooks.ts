@@ -1,10 +1,12 @@
 import express from "express";
-import controller = require("../controllers/webhookController");
+import type { createWebhookController } from "../controllers/webhookController";
 import validate = require("../middlewares/validate");
 import wompiWebhookSchema = require("../validators/wompiWebhookValidator");
 
-const router = express.Router();
+export function createWebhookRoutes(controller: ReturnType<typeof createWebhookController>) {
+  const router = express.Router();
 
-router.post("/wompi", validate(wompiWebhookSchema), controller.wompi);
+  router.post("/wompi", validate(wompiWebhookSchema), controller.wompi);
 
-export = router;
+  return router;
+}

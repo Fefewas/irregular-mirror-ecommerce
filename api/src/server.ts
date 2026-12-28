@@ -1,9 +1,10 @@
-import env = require("./config/env");
 import app = require("./app");
-import paymentEmailOutboxService = require("./services/paymentEmailOutboxService");
+import env = require("./infrastructure/config/env");
+import { startOutboxPoller } from "./infrastructure/scheduling/outboxPoller";
+import { paymentEmailOutboxService } from "./main/container";
 
 app.listen(env.port, () => {
-  paymentEmailOutboxService.start();
+  startOutboxPoller(paymentEmailOutboxService);
   console.log(`
 =====================================
   Irregular Mirror API iniciada

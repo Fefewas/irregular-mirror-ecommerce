@@ -1,6 +1,6 @@
 import type { RequestHandler, Response } from "express";
 import multer from "multer";
-import type { SupportedImageMimeType } from "../types/storage";
+import type { SupportedImageMimeType } from "../../../domain/image";
 
 class UnsupportedImageMimeTypeError extends Error {}
 

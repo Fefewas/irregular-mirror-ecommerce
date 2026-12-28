@@ -1,4 +1,4 @@
-export function formatCOP(amount) {
+export function formatCOP(amount: number) {
   return new Intl.NumberFormat("es-CO", {
     style: "currency",
     currency: "COP",

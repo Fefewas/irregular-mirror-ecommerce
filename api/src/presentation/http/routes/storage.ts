@@ -1,10 +1,12 @@
 import express from "express";
-import auth = require("../middlewares/auth");
+import type { RequestHandler } from "express";
+import type { createStorageController } from "../controllers/storageController";
 import upload = require("../middlewares/upload");
-import controller = require("../controllers/storageController");
 
-const router = express.Router();
+export function createStorageRoutes(controller: ReturnType<typeof createStorageController>, auth: RequestHandler) {
+  const router = express.Router();
 
-router.post("/upload-image", auth, upload, controller.uploadProductImage);
+  router.post("/upload-image", auth, upload, controller.uploadProductImage);
 
-export = router;
+  return router;
+}

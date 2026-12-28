@@ -1,13 +1,18 @@
-import BaseRepository = require("./baseRepository");
-import supabase = require("../config/supabase");
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { OrderRepository } from "../../application/ports/repositories";
+import { BaseRepository } from "./baseRepository";
+import type { Database } from "./database.types";
 import type {
   OrderPaymentUpdate,
   OrderRow,
   OrderStatus,
-} from "../types/orders";
+} from "../../domain/order";
 
-class OrderRepository extends BaseRepository {
-  constructor() {
+export class SupabaseOrderRepository
+  extends BaseRepository
+  implements OrderRepository
+{
+  constructor(supabase: SupabaseClient<Database>) {
     super(supabase, "orders");
   }
 
@@ -46,5 +51,3 @@ class OrderRepository extends BaseRepository {
     return this.update(id, { status });
   }
 }
-
-export = new OrderRepository();

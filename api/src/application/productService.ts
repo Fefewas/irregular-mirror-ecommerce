@@ -3,59 +3,57 @@ import type {
   ProductInsert,
   ProductRow,
   ProductWithCategory,
-} from "../types/catalog";
-import categoryRepository = require("../repositories/categoryRepository");
-import productRepository = require("../repositories/productRepository");
+} from "../domain/catalog";
+import type {
+  CategoryRepository,
+  ProductRepository,
+} from "./ports/repositories";
 
-class ProductService {
+export class ProductService {
+  constructor(
+    private readonly products: ProductRepository,
+    private readonly categories: CategoryRepository,
+  ) {}
+
   async getAll(filters: ProductFilters): Promise<ProductWithCategory[]> {
-    return productRepository.findWithFilters(filters);
+    return this.products.findWithFilters(filters);
   }
 
   async getBySlug(slug: string): Promise<ProductWithCategory> {
-    const product = await productRepository.findBySlug(slug);
-    if (!product) throw new Error("Producto no encontrado.");
+    const product = await this.products.findBySlug(slug);
+    if (!product || product.is_deleted) {
+      throw new Error("Producto no encontrado.");
+    }
     return product;
   }
 
   async create(data: ProductInsert): Promise<ProductRow> {
     if (data.slug) {
-      const exists = await productRepository.findBySlug(data.slug);
+      const exists = await this.products.findBySlug(data.slug);
       if (exists) throw new Error("Ya existe un producto con ese slug.");
     }
-
-    if (data.category_id) {
-      const category = await categoryRepository.findById(data.category_id);
-      if (!category) {
-        throw new Error("La categoria especificada no existe.");
-      }
-    }
-
-    return productRepository.create(data);
+    await this.assertCategoryExists(data.category_id);
+    return this.products.create(data);
   }
 
-  async update(
-    id: string,
-    data: Partial<ProductInsert>,
-  ): Promise<ProductRow> {
-    const product = await productRepository.findById(id);
+  async update(id: string, data: Partial<ProductInsert>): Promise<ProductRow> {
+    const product = await this.products.findById(id);
     if (!product) throw new Error("Producto no encontrado.");
-
-    if (data.category_id) {
-      const category = await categoryRepository.findById(data.category_id);
-      if (!category) {
-        throw new Error("La categoria especificada no existe.");
-      }
-    }
-
-    return productRepository.update(id, data);
+    await this.assertCategoryExists(data.category_id);
+    return this.products.update(id, data);
   }
 
   async delete(id: string): Promise<void> {
-    const product = await productRepository.findById(id);
+    const product = await this.products.findById(id);
     if (!product) throw new Error("Producto no encontrado.");
-    await productRepository.delete(id);
+    await this.products.delete(id);
+  }
+
+  private async assertCategoryExists(
+    categoryId: string | null | undefined,
+  ): Promise<void> {
+    if (!categoryId) return;
+    const category = await this.categories.findById(categoryId);
+    if (!category) throw new Error("La categoria especificada no existe.");
   }
 }
-
-export = new ProductService();

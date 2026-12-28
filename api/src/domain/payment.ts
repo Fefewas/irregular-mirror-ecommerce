@@ -1,4 +1,4 @@
-export type WompiWebhookPayload = {
+export type PaymentWebhookPayload = {
   event: string;
   data: Record<string, unknown>;
   signature: {
@@ -8,7 +8,7 @@ export type WompiWebhookPayload = {
   timestamp: number;
 };
 
-export type WompiTransaction = {
+export type PaymentTransaction = {
   id: string;
   reference: string;
   status: string;
@@ -16,6 +16,15 @@ export type WompiTransaction = {
   currency: string;
 };
 
-export type WompiTransactionResponse = {
-  data: WompiTransaction;
-};
+const supportedStatuses = [
+  "APPROVED",
+  "DECLINED",
+  "ERROR",
+  "EXPIRED",
+  "PENDING",
+  "VOIDED",
+];
+
+export function isSupportedTransactionStatus(status: string): boolean {
+  return supportedStatuses.includes(status);
+}

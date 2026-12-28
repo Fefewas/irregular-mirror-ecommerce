@@ -1,0 +1,67 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import CategoryFormDialog from "../../components/admin/CategoryFormDialog";
+import ProductFormDialog from "../../components/admin/ProductFormDialog";
+
+// jsdom no implementa ResizeObserver y Radix Switch lo necesita.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
+afterEach(cleanup);
+
+describe("formularios del catálogo", () => {
+  it("envía category_id null, no una cadena vacía, sin categoría", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ProductFormDialog
+        open
+        onOpenChange={() => {}}
+        product={null}
+        categories={[]}
+        onSave={onSave}
+      />,
+    );
+    const user = userEvent.setup();
+    const [name] = screen.getAllByRole("textbox");
+    await user.type(name, "Espejo Ñandú");
+    await user.type(screen.getAllByRole("spinbutton")[0], "1000");
+    await user.click(screen.getByRole("button", { name: "Crear producto" }));
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        slug: "espejo-nandu",
+        price: 1000,
+        category_id: null,
+        compare_at_price: null,
+        weight: null,
+        images: [],
+      }),
+    );
+  });
+
+  it("no se cierra por sí solo al guardar: lo decide quien sabe si hubo éxito", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <CategoryFormDialog
+        open
+        onOpenChange={onOpenChange}
+        category={null}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getAllByRole("textbox")[0], "Redondos");
+    await user.click(screen.getByRole("button", { name: "Crear categoría" }));
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});

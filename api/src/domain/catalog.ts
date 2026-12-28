@@ -79,13 +79,3 @@ export interface ProductFilters {
 export interface ProductWithCategory extends ProductRow {
   categories: Pick<CategoryRow, "id" | "name" | "slug"> | null;
 }
-
-export type CategoryResponse = {
-  success: true;
-  data: CategoryRow[];
-};
-
-export type ProductResponse = {
-  success: true;
-  data: ProductWithCategory[];
-};

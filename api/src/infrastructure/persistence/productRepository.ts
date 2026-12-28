@@ -2,12 +2,16 @@ import type {
   ProductFilters,
   ProductInsert,
   ProductWithCategory,
-} from "../types/catalog";
-import supabase = require("../config/supabase");
+} from "../../domain/catalog";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ProductRepository } from "../../application/ports/repositories";
+import type { Database } from "./database.types";
 
-class ProductRepository {
+export class SupabaseProductRepository implements ProductRepository {
+  constructor(private readonly supabase: SupabaseClient<Database>) {}
+
   async findById(id: string) {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("products")
       .select("*")
       .eq("id", id)
@@ -17,7 +21,7 @@ class ProductRepository {
   }
 
   async create(payload: ProductInsert) {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("products")
       .insert(payload)
       .select("*")
@@ -30,7 +34,7 @@ class ProductRepository {
     id: string,
     payload: Partial<ProductInsert>,
   ) {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("products")
       .update(payload)
       .eq("id", id)
@@ -41,7 +45,7 @@ class ProductRepository {
   }
 
   async delete(id: string): Promise<void> {
-    const { error } = await supabase
+    const { error } = await this.supabase
       .from("products")
       .update({ is_deleted: true })
       .eq("id", id);
@@ -49,7 +53,7 @@ class ProductRepository {
   }
 
   async findBySlug(slug: string): Promise<ProductWithCategory | null> {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("products")
       .select("*, categories(id, name, slug)")
       .eq("slug", slug)
@@ -61,9 +65,11 @@ class ProductRepository {
   async findWithFilters(
     filters: ProductFilters = {},
   ): Promise<ProductWithCategory[]> {
-    let query = supabase
+    // `not is true` conserva también las filas antiguas con is_deleted en null.
+    let query = this.supabase
       .from("products")
-      .select("*, categories(id, name, slug)");
+      .select("*, categories(id, name, slug)")
+      .not("is_deleted", "is", true);
 
     if (filters.category) {
       query = query.eq("category_id", filters.category);
@@ -102,7 +108,7 @@ class ProductRepository {
   }
 
   async findByIds(ids: string[]): Promise<ProductWithCategory[]> {
-    const { data, error } = await supabase
+    const { data, error } = await this.supabase
       .from("products")
       .select("*, categories(id, name, slug)")
       .in("id", ids);
@@ -111,5 +117,3 @@ class ProductRepository {
     return data ?? [];
   }
 }
-
-export = new ProductRepository();

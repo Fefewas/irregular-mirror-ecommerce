@@ -1,8 +1,8 @@
 import Joi, { type ObjectSchema } from "joi";
-import type { WompiWebhookPayload } from "../types/wompi";
+import type { PaymentWebhookPayload } from "../../../domain/payment";
 
-const signatureSchema: ObjectSchema<WompiWebhookPayload["signature"]> =
-  Joi.object<WompiWebhookPayload["signature"]>({
+const signatureSchema: ObjectSchema<PaymentWebhookPayload["signature"]> =
+  Joi.object<PaymentWebhookPayload["signature"]>({
     properties: Joi.array()
       .items(
         Joi.string()
@@ -15,8 +15,8 @@ const signatureSchema: ObjectSchema<WompiWebhookPayload["signature"]> =
     checksum: Joi.string().hex().length(64).required(),
   });
 
-const wompiWebhookSchema: ObjectSchema<WompiWebhookPayload> =
-  Joi.object<WompiWebhookPayload>({
+const wompiWebhookSchema: ObjectSchema<PaymentWebhookPayload> =
+  Joi.object<PaymentWebhookPayload>({
     event: Joi.string().min(1).max(100).required(),
     data: Joi.object().unknown(true).required(),
     signature: signatureSchema.required(),

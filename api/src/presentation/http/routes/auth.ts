@@ -1,10 +1,12 @@
 import express from "express";
-import controller = require("../controllers/authController");
+import type { createAuthController } from "../controllers/authController";
 import validate = require("../middlewares/validate");
 import authValidator = require("../validators/authValidator");
 
-const router = express.Router();
+export function createAuthRoutes(controller: ReturnType<typeof createAuthController>) {
+  const router = express.Router();
 
-router.post("/login", validate(authValidator), controller.login);
+  router.post("/login", validate(authValidator), controller.login);
 
-export = router;
+  return router;
+}
