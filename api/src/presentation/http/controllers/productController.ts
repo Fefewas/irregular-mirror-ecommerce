@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
-import { validationErrorResponse } from "../middlewares/validationResponse";
+import { invalidRequest } from "../../../domain/errors";
+import { joiError, sendError } from "../errorResponse";
 import type { ProductService } from "../../../application/productService";
 import productFiltersSchema = require("../validators/productFiltersValidator");
 
@@ -11,7 +12,7 @@ export function createProductController(productService: ProductService) {
       stripUnknown: true,
     });
     if (error) {
-      res.status(400).json(validationErrorResponse(error));
+      sendError(res, joiError(error));
       return;
     }
 
@@ -26,7 +27,7 @@ export function createProductController(productService: ProductService) {
   const getBySlug: RequestHandler = async (req, res, next) => {
     const slug = req.params.slug;
     if (typeof slug !== "string") {
-      res.status(400).json({ success: false, message: "Slug de producto invalido." });
+      sendError(res, invalidRequest("INVALID_SLUG", "Slug de producto invalido."));
       return;
     }
 
@@ -54,7 +55,7 @@ export function createProductController(productService: ProductService) {
   const update: RequestHandler = async (req, res, next) => {
     const id = req.params.id;
     if (typeof id !== "string") {
-      res.status(400).json({ success: false, message: "Id de producto invalido." });
+      sendError(res, invalidRequest("INVALID_ID", "Id de producto invalido."));
       return;
     }
 
@@ -73,7 +74,7 @@ export function createProductController(productService: ProductService) {
   const remove: RequestHandler = async (req, res, next) => {
     const id = req.params.id;
     if (typeof id !== "string") {
-      res.status(400).json({ success: false, message: "Id de producto invalido." });
+      sendError(res, invalidRequest("INVALID_ID", "Id de producto invalido."));
       return;
     }
 

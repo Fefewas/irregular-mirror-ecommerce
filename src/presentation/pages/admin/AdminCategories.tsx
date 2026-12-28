@@ -174,7 +174,7 @@ export default function AdminCategories() {
                   className="w-full h-32 rounded-xl object-cover"
                 />
               ) : (
-                <div className="w-full h-32 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground/30">
+                <div aria-hidden="true" className="w-full h-32 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground/30">
                   <span className="font-display text-3xl">✦</span>
                 </div>
               )}
@@ -218,6 +218,7 @@ export default function AdminCategories() {
                 <Button
                   variant="ghost"
                   size="icon"
+                  aria-label={`Eliminar ${category.name}`}
                   className="text-destructive hover:text-destructive"
                   onClick={() => setDeleting(category)}
                 >

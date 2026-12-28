@@ -3,6 +3,8 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
+import { notFound } from "../../domain/errors";
+import { sendError } from "./errorResponse";
 import errorHandler = require("./middlewares/errorHandler");
 import { createRouter, type HttpDependencies } from "./routes";
 
@@ -24,7 +26,7 @@ export function createApp(deps: HttpDependencies) {
   app.use("/api", createRouter(deps));
 
   app.use((_req, res) => {
-    res.status(404).json({ success: false, message: "Ruta no encontrada" });
+    sendError(res, notFound("ROUTE_NOT_FOUND", "Ruta no encontrada"));
   });
 
   app.use(errorHandler);

@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import type { Schema } from "joi";
-import { validationErrorResponse } from "./validationResponse";
+import { joiError, sendError } from "../errorResponse";
 
 const validate = (schema: Schema): RequestHandler => (req, res, next) => {
   const { error, value } = schema.validate(req.body, {
@@ -9,7 +9,7 @@ const validate = (schema: Schema): RequestHandler => (req, res, next) => {
   });
 
   if (error) {
-    res.status(400).json(validationErrorResponse(error));
+    sendError(res, joiError(error));
     return;
   }
 

@@ -35,7 +35,7 @@ export default function ProductCard({ product, featured = false }: ProductCardPr
               loading="lazy"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-muted-foreground/30">
+            <div aria-hidden="true" className="w-full h-full flex items-center justify-center text-muted-foreground/30">
               <span className="font-display text-4xl">✦</span>
             </div>
           )}

@@ -74,6 +74,8 @@ export default function AdminLayout() {
               <Link
                 key={item.path}
                 to={item.path}
+                aria-label={item.label}
+                aria-current={active ? "page" : undefined}
                 className={`p-2 rounded-lg ${active ? "bg-primary text-primary-foreground" : "text-foreground"}`}
               >
                 <Icon className="w-5 h-5" />

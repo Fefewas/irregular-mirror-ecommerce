@@ -1,6 +1,8 @@
-import type { RequestHandler, Response } from "express";
+import type { RequestHandler } from "express";
 import multer from "multer";
+import { DomainError, invalidRequest } from "../../../domain/errors";
 import type { SupportedImageMimeType } from "../../../domain/image";
+import { sendError } from "../errorResponse";
 
 class UnsupportedImageMimeTypeError extends Error {}
 
@@ -12,14 +14,6 @@ function isSupportedMimeType(
     mimeType === "image/png" ||
     mimeType === "image/webp"
   );
-}
-
-function rejectUpload(
-  response: Response,
-  status: number,
-  message: string,
-): void {
-  response.status(status).json({ success: false, message });
 }
 
 const parseImage = multer({
@@ -47,16 +41,30 @@ const upload: RequestHandler = (req, res, next) => {
     }
 
     if (error instanceof multer.MulterError) {
-      if (error.code === "LIMIT_FILE_SIZE") {
-        rejectUpload(res, 413, "La imagen excede el límite de 5 MB.");
-      } else {
-        rejectUpload(res, 400, "La solicitud de carga no es válida.");
-      }
+      sendError(
+        res,
+        error.code === "LIMIT_FILE_SIZE"
+          ? new DomainError(
+              413,
+              "IMAGE_TOO_LARGE",
+              "La imagen excede el límite de 5 MB.",
+            )
+          : invalidRequest(
+              "INVALID_UPLOAD",
+              "La solicitud de carga no es válida.",
+            ),
+      );
       return;
     }
 
     if (error instanceof UnsupportedImageMimeTypeError) {
-      rejectUpload(res, 400, "Formato de imagen no permitido.");
+      sendError(
+        res,
+        invalidRequest(
+          "UNSUPPORTED_IMAGE_TYPE",
+          "Formato de imagen no permitido.",
+        ),
+      );
       return;
     }
 

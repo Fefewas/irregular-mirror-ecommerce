@@ -15,6 +15,13 @@ Estas instrucciones aplican a este repositorio. Consulta la guía específica de
 - [Revisor de código](.github/agents/code-reviewer.agent.md) — revisión manual, de solo lectura y basada en evidencia.
 - [Tester](.github/agents/code-tester.agent.md) — ejecuta validaciones existentes y reporta resultados; no modifica archivos ni instala dependencias.
 
+## Skills disponibles
+
+Lee el `SKILL.md` correspondiente y síguelo cuando aplique:
+
+- [design-qa](.github/skills/design-qa/SKILL.md) — después de crear o cambiar una pantalla, formulario o estilos.
+- [red-green-proof](.github/skills/red-green-proof/SKILL.md) — al corregir un error o comprobar que una prueba de regresión sirve.
+
 ## Contexto del proyecto
 
 - El frontend usa React, Vite y Tailwind CSS v4.

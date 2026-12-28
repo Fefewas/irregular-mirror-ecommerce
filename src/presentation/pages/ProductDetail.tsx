@@ -127,7 +127,7 @@ export default function ProductDetail() {
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-muted-foreground/30">
+                <div aria-hidden="true" className="w-full h-full flex items-center justify-center text-muted-foreground/30">
                   <span className="font-display text-6xl">✦</span>
                 </div>
               )}
@@ -138,6 +138,8 @@ export default function ProductDetail() {
                 {images.map((img, i) => (
                   <button
                     key={i}
+                    aria-label={`Ver imagen ${i + 1}`}
+                    aria-pressed={selectedImage === i}
                     onClick={() => setSelectedImage(i)}
                     className={`w-20 h-20 rounded-xl overflow-hidden border-2 transition-colors ${
                       selectedImage === i
@@ -175,7 +177,7 @@ export default function ProductDetail() {
               {product.name}
             </h1>
 
-            <div className="flex items-baseline gap-3">
+            <div className="flex flex-wrap items-baseline gap-3">
               <span className="font-body text-3xl font-bold text-primary">
                 {formatCOP(product.price)}
               </span>
@@ -240,9 +242,10 @@ export default function ProductDetail() {
             </div>
 
             {/* Add to cart */}
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center border border-border rounded-full">
                 <button
+                  aria-label="Disminuir cantidad"
                   onClick={() => setQty(Math.max(1, qty - 1))}
                   className="w-10 h-10 flex items-center justify-center hover:bg-secondary rounded-l-full transition-colors"
                 >
@@ -254,6 +257,7 @@ export default function ProductDetail() {
                 </span>
 
                 <button
+                  aria-label="Aumentar cantidad"
                   onClick={() => setQty(qty + 1)}
                   className="w-10 h-10 flex items-center justify-center hover:bg-secondary rounded-r-full transition-colors"
                 >

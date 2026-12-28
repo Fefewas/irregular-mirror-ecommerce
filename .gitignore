@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Usuario de pruebas de design-qa
+.env.pruebas

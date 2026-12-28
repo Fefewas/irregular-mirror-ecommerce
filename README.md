@@ -37,6 +37,16 @@ Para crear pedidos con firma de checkout configura `WOMPI_PUBLIC_KEY` y `WOMPI_I
 
 Antes de desplegar esta versión, ejecuta `api/database/migrations/20261227_payment_email_outbox.sql` en el SQL Editor de Supabase. El webhook usa la ruta existente `POST /api/wehooks/wompi`; conserva esa URL al configurarla en Wompi. Las notificaciones se guardan en una outbox y se reintentan con espera incremental. La entrega es al menos una vez: si el proceso cae después de que SMTP acepte el mensaje y antes de marcarlo enviado, el correo podría duplicarse.
 
+### Errores de la API
+
+Todos los errores salen por `sendError` (`api/src/presentation/http/errorResponse.ts`) con el mismo formato:
+
+```json
+{ "success": false, "error": { "code": "PRODUCT_NOT_FOUND", "message": "Producto no encontrado.", "status": 404 } }
+```
+
+Los de validación (`VALIDATION_ERROR`) añaden `error.details`, una lista de `{ field, message }`. Para un error nuevo, lanza un `DomainError` (o `notFound`, `conflict`, `invalidRequest` de `domain/errors.ts`). Cualquier otra excepción responde 500 con un mensaje genérico y el detalle queda solo en el log.
+
 ### Borrado lógico
 
 Eliminar un producto o una categoría lo marca con `is_deleted`. Los listados (`GET /api/products`, `GET /api/categories`) y la consulta por slug no lo devuelven. El slug sigue reservado.

@@ -18,7 +18,7 @@ test("error handler returns the established error response shape", () => {
   console.error = () => {};
 
   try {
-    errorHandler(new Error("Fallo de prueba"), {}, response, () => {});
+    errorHandler(new Error("detalle interno"), {}, response, () => {});
   } finally {
     console.error = originalConsoleError;
   }
@@ -28,7 +28,7 @@ test("error handler returns the established error response shape", () => {
     success: false,
     error: {
       code: "INTERNAL_SERVER_ERROR",
-      message: "Fallo de prueba",
+      message: "Error interno del servidor",
       status: 500,
     },
   });

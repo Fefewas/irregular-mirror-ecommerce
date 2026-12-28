@@ -250,7 +250,7 @@ export default function AdminProducts() {
                             className="w-10 h-10 rounded-lg object-cover"
                           />
                         ) : (
-                          <div className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground/40">
+                          <div aria-hidden="true" className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground/40">
                             ✦
                           </div>
                         )}
@@ -307,6 +307,7 @@ export default function AdminProducts() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Editar ${product.name}`}
                           onClick={() => {
                             setEditing(product);
                             setFormOpen(true);
@@ -318,6 +319,7 @@ export default function AdminProducts() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Eliminar ${product.name}`}
                           onClick={() => setDeleting(product)}
                           className="text-destructive hover:text-destructive"
                         >

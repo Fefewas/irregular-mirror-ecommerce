@@ -5,7 +5,10 @@ export default function Footer() {
   return (
     <footer className="relative bg-primary text-primary-foreground overflow-hidden">
       {/* Reflected brand name */}
-      <div className="absolute bottom-0 left-0 right-0 pointer-events-none select-none overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="absolute bottom-0 left-0 right-0 pointer-events-none select-none overflow-hidden"
+      >
         <div className="text-center">
           <span className="font-display text-[8vw] font-bold opacity-[0.04] leading-none block transform scale-y-[-1] translate-y-[30%]">
             IRREGULAR MIRROR
@@ -75,7 +78,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-16 pt-8 border-t border-primary-foreground/10 text-center">
-          <p className="text-xs text-primary-foreground/40 font-body">
+          <p className="text-xs text-primary-foreground/60 font-body">
             © {new Date().getFullYear()} Irregular Mirror. Todos los derechos
             reservados.
           </p>

@@ -1,4 +1,6 @@
 import type { RequestHandler } from "express";
+import { invalidRequest } from "../../../domain/errors";
+import { sendError } from "../errorResponse";
 import type { CategoryService } from "../../../application/categoryService";
 
 export function createCategoryController(categoryService: CategoryService) {
@@ -27,7 +29,7 @@ export function createCategoryController(categoryService: CategoryService) {
   const update: RequestHandler = async (req, res, next) => {
     const id = req.params.id;
     if (typeof id !== "string") {
-      res.status(400).json({ success: false, message: "Id de categoria invalido." });
+      sendError(res, invalidRequest("INVALID_ID", "Id de categoria invalido."));
       return;
     }
 
@@ -46,7 +48,7 @@ export function createCategoryController(categoryService: CategoryService) {
   const remove: RequestHandler = async (req, res, next) => {
     const id = req.params.id;
     if (typeof id !== "string") {
-      res.status(400).json({ success: false, message: "Id de categoria invalido." });
+      sendError(res, invalidRequest("INVALID_ID", "Id de categoria invalido."));
       return;
     }
 

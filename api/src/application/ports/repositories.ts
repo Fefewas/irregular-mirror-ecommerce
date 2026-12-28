@@ -14,7 +14,7 @@ import type {
 import type { PaymentEmailOutboxRow } from "../../domain/paymentEmailOutbox";
 
 export interface ProductRepository {
-  findById(id: string): Promise<ProductRow>;
+  findById(id: string): Promise<ProductRow | null>;
   findBySlug(slug: string): Promise<ProductWithCategory | null>;
   findByIds(ids: string[]): Promise<ProductWithCategory[]>;
   findWithFilters(filters: ProductFilters): Promise<ProductWithCategory[]>;
@@ -25,7 +25,7 @@ export interface ProductRepository {
 
 export interface CategoryRepository {
   findAll(): Promise<CategoryRow[]>;
-  findById(id: string): Promise<CategoryRow>;
+  findById(id: string): Promise<CategoryRow | null>;
   findBySlug(slug: string): Promise<CategoryRow | null>;
   create(data: CategoryInsert): Promise<CategoryRow>;
   update(id: string, data: Partial<CategoryInsert>): Promise<CategoryRow>;

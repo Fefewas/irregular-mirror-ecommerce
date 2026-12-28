@@ -81,6 +81,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                       </p>
                       <div className="flex items-center gap-2 mt-2">
                         <button
+                          aria-label={`Disminuir cantidad de ${item.product_name}`}
                           onClick={() =>
                             cart.setQuantity(
                               item.product_id,
@@ -95,6 +96,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                           {item.quantity}
                         </span>
                         <button
+                          aria-label={`Aumentar cantidad de ${item.product_name}`}
                           onClick={() =>
                             cart.setQuantity(
                               item.product_id,
@@ -106,6 +108,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                           <Plus className="w-3 h-3" />
                         </button>
                         <button
+                          aria-label={`Quitar ${item.product_name} del carrito`}
                           onClick={() => cart.remove(item.product_id)}
                           className="ml-auto p-1.5 text-muted-foreground hover:text-destructive transition-colors"
                         >

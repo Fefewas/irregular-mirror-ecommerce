@@ -15,12 +15,12 @@ export class SupabaseCategoryRepository implements CategoryRepository {
     return data;
   }
 
-  async findById(id: string): Promise<CategoryRow> {
+  async findById(id: string): Promise<CategoryRow | null> {
     const { data, error } = await this.supabase
       .from("categories")
       .select("*")
       .eq("id", id)
-      .single();
+      .maybeSingle();
     if (error) throw error;
     return data;
   }

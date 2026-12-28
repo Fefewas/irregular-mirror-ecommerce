@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ImageStorage } from "../../application/ports/services";
+import { DomainError } from "../../domain/errors";
 import type { Database } from "../persistence/database.types";
 
 export class SupabaseImageStorage implements ImageStorage {
@@ -15,7 +16,14 @@ export class SupabaseImageStorage implements ImageStorage {
       contentType,
       upsert: false,
     });
-    if (error) throw new Error("Error subiendo imagen a Supabase");
+    if (error) {
+      throw new DomainError(
+        502,
+        "IMAGE_UPLOAD_FAILED",
+        "Error subiendo imagen a Supabase",
+        error,
+      );
+    }
 
     return bucket.getPublicUrl(path).data.publicUrl;
   }

@@ -53,6 +53,7 @@ export default function Navbar({ onCartOpen }: { onCartOpen: () => void }) {
           <div className="flex items-center gap-3">
             <button
               onClick={onCartOpen}
+              aria-label={count > 0 ? `Abrir carrito (${count})` : 'Abrir carrito'}
               className="relative p-2 rounded-full hover:bg-secondary transition-colors"
             >
               <ShoppingBag className="w-5 h-5 text-foreground/70" />
@@ -68,6 +69,8 @@ export default function Navbar({ onCartOpen }: { onCartOpen: () => void }) {
             </button>
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
+              aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'}
+              aria-expanded={mobileOpen}
               className="md:hidden p-2 rounded-full hover:bg-secondary transition-colors"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

@@ -1,13 +1,15 @@
 import type { RequestHandler } from "express";
+import { invalidRequest } from "../../../domain/errors";
+import { sendError } from "../errorResponse";
 import type { StorageService } from "../../../application/storageService";
 
 export function createStorageController(storageService: StorageService) {
   const uploadProductImage: RequestHandler = async (req, res, next) => {
     if (!req.file) {
-      res.status(400).json({
-        success: false,
-        message: "No se envió ninguna imagen",
-      });
+      sendError(
+        res,
+        invalidRequest("IMAGE_REQUIRED", "No se envió ninguna imagen"),
+      );
       return;
     }
 
