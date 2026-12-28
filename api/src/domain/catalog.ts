@@ -68,6 +68,11 @@ export type ProductInsert = {
   created_at?: string;
 };
 
+export type ProductUpdate = Partial<ProductInsert> & {
+  /** Stock que veía quien edita; obligatorio para cambiar el stock. */
+  expected_stock?: number;
+};
+
 export interface ProductFilters {
   category?: string;
   shape?: ProductShape;

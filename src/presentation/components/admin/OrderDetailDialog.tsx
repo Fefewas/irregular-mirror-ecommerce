@@ -69,8 +69,8 @@ export default function OrderDetailDialog({
         </DialogHeader>
         {order.stock_shortage && (
           <p className="rounded-lg border border-destructive p-3 text-sm text-destructive font-body">
-            Sin stock suficiente: el pago se aprobó, pero no había existencias
-            para todo el pedido. Confírmalo con el cliente antes de enviarlo.
+            Sin stock suficiente: el pedido se confirmó, pero no había existencias
+            para todo. Confírmalo con el cliente antes de enviarlo.
           </p>
         )}
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -188,6 +188,11 @@ export default function OrderDetailDialog({
                 ))}
               </SelectContent>
             </Select>
+            <p className="mt-2 text-xs text-muted-foreground font-body">
+              Pagado, enviado o entregado descuentan el inventario una sola vez.
+              Cancelar lo repone, salvo que el pedido ya estuviera enviado o
+              entregado.
+            </p>
           </div>
 
           <DialogFooter className="pt-2">

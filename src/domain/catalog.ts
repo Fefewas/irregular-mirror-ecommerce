@@ -60,6 +60,8 @@ export type ProductInput = {
   material?: string;
   weight?: number | null;
   stock?: number;
+  /** Al editar: stock que se estaba viendo, para no pisar ventas recientes. */
+  expected_stock?: number;
   is_featured?: boolean;
   is_active?: boolean;
 };

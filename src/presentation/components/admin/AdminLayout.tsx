@@ -6,7 +6,10 @@ import {
   Store,
   LayoutDashboard,
   ShoppingBag,
+  LogOut,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useServices } from "../../services";
 
 const navItems = [
   { label: "Resumen", path: "/admin/dashboard", icon: LayoutDashboard },
@@ -17,6 +20,13 @@ const navItems = [
 
 export default function AdminLayout() {
   const location = useLocation();
+  const { session } = useServices();
+  const queryClient = useQueryClient();
+
+  const logout = () => {
+    session.clear(); // AdminRoute redirige al login
+    queryClient.removeQueries(); // no dejar datos de clientes en memoria
+  };
 
   return (
     <div className="min-h-screen bg-secondary/20 flex">
@@ -58,6 +68,14 @@ export default function AdminLayout() {
             <Store className="w-4 h-4" />
             Ver tienda
           </Link>
+          <button
+            type="button"
+            onClick={logout}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg font-body text-sm text-muted-foreground hover:bg-secondary transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            Cerrar sesión
+          </button>
         </div>
       </aside>
 
@@ -82,6 +100,14 @@ export default function AdminLayout() {
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={logout}
+            aria-label="Cerrar sesión"
+            className="p-2 rounded-lg text-foreground"
+          >
+            <LogOut className="w-5 h-5" />
+          </button>
         </div>
       </div>
 

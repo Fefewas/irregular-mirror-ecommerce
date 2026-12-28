@@ -52,6 +52,16 @@ export const productGateway: ProductGateway = {
     }).then((response) => response.data);
   },
 
+  uploadImage(file: File) {
+    const body = new FormData();
+    body.append("image", file);
+    return apiFetch<ApiResponse<{ url: string }>>("/products/upload-image", {
+      method: "POST",
+      auth: true,
+      body,
+    }).then((response) => response.data.url);
+  },
+
   async remove(id: string): Promise<void> {
     await apiFetch(`/products/${id}`, {
       method: "PATCH",

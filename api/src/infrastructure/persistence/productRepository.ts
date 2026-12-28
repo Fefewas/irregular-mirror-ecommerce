@@ -33,13 +33,12 @@ export class SupabaseProductRepository implements ProductRepository {
   async update(
     id: string,
     payload: Partial<ProductInsert>,
+    expectedStock?: number,
   ) {
-    const { data, error } = await this.supabase
-      .from("products")
-      .update(payload)
-      .eq("id", id)
-      .select("*")
-      .single();
+    let query = this.supabase.from("products").update(payload).eq("id", id);
+    // La condición va en la misma sentencia: no hay hueco entre leer y escribir.
+    if (expectedStock !== undefined) query = query.eq("stock", expectedStock);
+    const { data, error } = await query.select("*").maybeSingle();
     if (error) throw error;
     return data;
   }

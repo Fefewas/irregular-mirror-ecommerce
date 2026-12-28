@@ -51,9 +51,9 @@ El checkout redirige al [Web Checkout de Wompi](https://docs.wompi.co/docs/colom
 
 Para probar usa las llaves de sandbox (`pub_test_`, `prv_test_`, `test_events_`, `test_integrity_`) y `WOMPI_BASE_URL=https://sandbox.wompi.co/v1`; en producción, las `prod_` y `https://production.wompi.co/v1`. Todas deben ser del mismo ambiente. Tarjetas de prueba: `4242 4242 4242 4242` (aprobada) y `4111 1111 1111 1111` (rechazada). El webhook necesita una URL pública, así que en local solo llega a través de un túnel.
 
-Antes de desplegar esta versión, ejecuta en el SQL Editor de Supabase, en este orden, `api/database/migrations/20261227_payment_email_outbox.sql` y `20261228_stock_on_payment.sql`.
+Antes de desplegar esta versión, ejecuta en el SQL Editor de Supabase, en este orden, `api/database/migrations/20261227_payment_email_outbox.sql` `20261228_stock_on_payment.sql` y `20261229_stock_on_status.sql`.
 
-Al aprobarse un pago se descuenta el inventario. Si no alcanza, el pago se registra igual, el stock queda en 0 y el pedido se marca «Sin stock suficiente» en el panel. Cancelar un pedido no repone existencias, y marcarlo «pagado» a mano tampoco las descuenta. `api/database/tests/run.sh` prueba esta lógica en un Postgres desechable (requiere Docker).
+El inventario se descuenta una sola vez cuando el pedido se confirma: pago aprobado, o cambio manual a «pagado», «enviado» o «entregado». Si no alcanza, el pedido se guarda igual, el stock queda en 0 y el panel lo marca «Sin stock suficiente». Cancelar repone lo descontado, salvo que el pedido ya estuviera enviado o entregado (en ese caso ajusta el stock a mano). Los pedidos confirmados antes de `20261229_stock_on_status.sql` no descuentan ni reponen. `api/database/tests/run.sh` prueba esta lógica en un Postgres desechable (requiere Docker).
 
  El webhook usa la ruta existente `POST /api/wehooks/wompi`; conserva esa URL al configurarla en Wompi. Las notificaciones se guardan en una outbox y se reintentan con espera incremental. La entrega es al menos una vez: si el proceso cae después de que SMTP acepte el mensaje y antes de marcarlo enviado, el correo podría duplicarse.
 
@@ -67,13 +67,17 @@ Todos los errores salen por `sendError` (`api/src/presentation/http/errorRespons
 
 Los de validación (`VALIDATION_ERROR`) añaden `error.details`, una lista de `{ field, message }`. Para un error nuevo, lanza un `DomainError` (o `notFound`, `conflict`, `invalidRequest` de `domain/errors.ts`). Cualquier otra excepción responde 500 con un mensaje genérico y el detalle queda solo en el log.
 
+### Edición de productos
+
+`PUT /api/products/:id` deja intactos los campos que no se envían. Para cambiar `stock` hay que enviar también `expected_stock` (la cantidad que se estaba viendo); si el stock ya es otro, responde 409 `PRODUCT_STOCK_CHANGED` y no guarda nada.
+
 ### Borrado lógico
 
 Eliminar un producto o una categoría lo marca con `is_deleted`. Los listados (`GET /api/products`, `GET /api/categories`) y la consulta por slug no lo devuelven. El slug sigue reservado.
 
 ### Carga de imágenes
 
-El endpoint `POST /api/products/upload-image` requiere un JWT de administrador y recibe una imagen en el campo `image` de `multipart/form-data`. Acepta JPEG, PNG y WebP, hasta 5 MB; valida el contenido del archivo además del MIME declarado. La respuesta conserva la URL en `data.url`.
+El endpoint `POST /api/products/upload-image` requiere un JWT de administrador y recibe una imagen en el campo `image` de `multipart/form-data`. Acepta JPEG, PNG y WebP, hasta 5 MB; valida el contenido del archivo además del MIME declarado. La respuesta conserva la URL en `data.url`. El formulario de producto del panel usa este endpoint; una imagen subida y no guardada queda en el bucket.
 
 Verifica los tipos y ejecuta las pruebas del frontend (Vitest) con:
 

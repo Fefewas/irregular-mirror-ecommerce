@@ -60,3 +60,24 @@ export type CreateOrderResult = {
     integritySignature: string;
   };
 };
+
+const SOLD: OrderStatus[] = ["pagado", "enviado", "entregado"];
+
+/** Cifras del panel. El mes es el de creación del pedido, en hora local. */
+export function summarizeOrders(orders: Order[], now: Date) {
+  const inThisMonth = (order: Order) => {
+    const created = new Date(order.created_at);
+    return (
+      created.getFullYear() === now.getFullYear() &&
+      created.getMonth() === now.getMonth()
+    );
+  };
+
+  return {
+    toShip: orders.filter((order) => order.status === "pagado").length,
+    unpaid: orders.filter((order) => order.status === "pendiente").length,
+    monthlySales: orders
+      .filter((order) => SOLD.includes(order.status) && inThisMonth(order))
+      .reduce((total, order) => total + order.total, 0),
+  };
+}

@@ -22,6 +22,8 @@ export interface ProductGateway {
   create(data: ProductInput): Promise<Product>;
   update(id: string, data: ProductInput): Promise<Product>;
   remove(id: string): Promise<void>;
+  /** Sube una imagen y devuelve su URL pública. */
+  uploadImage(file: File): Promise<string>;
 }
 
 export interface CategoryGateway {
@@ -53,6 +55,7 @@ export interface AuthGateway {
 export interface SessionStore {
   getToken(): string | null;
   save(token: string): void;
+  clear(): void;
   subscribe(callback: () => void): () => void;
 }
 

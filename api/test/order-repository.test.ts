@@ -12,6 +12,10 @@ function createSupabaseStub(result: { data: unknown; error: Error | null }) {
       calls.push(["select", columns]);
       return this;
     },
+    order(column: string, options: unknown) {
+      calls.push(["order", column, options]);
+      return this;
+    },
     insert(payload: unknown) {
       calls.push(["insert", payload]);
       return this;
@@ -58,6 +62,7 @@ test("base order repository selects and returns all rows", async () => {
   assert.deepEqual(calls, [
     ["from", "orders"],
     ["select", "*"],
+    ["order", "created_at", { ascending: false }],
   ]);
 });
 

@@ -3,6 +3,7 @@ import type {
   ProductFilters,
   ProductInsert,
   ProductRow,
+  ProductUpdate,
   ProductWithCategory,
 } from "../domain/catalog";
 import type {
@@ -46,11 +47,21 @@ export class ProductService {
     return this.products.create(data);
   }
 
-  async update(id: string, data: Partial<ProductInsert>): Promise<ProductRow> {
+  async update(
+    id: string,
+    { expected_stock, ...data }: ProductUpdate,
+  ): Promise<ProductRow> {
     const product = await this.products.findById(id);
     if (!product) throw productNotFound();
     await this.assertCategoryExists(data.category_id);
-    return this.products.update(id, data);
+    const updated = await this.products.update(id, data, expected_stock);
+    if (!updated) {
+      throw conflict(
+        "PRODUCT_STOCK_CHANGED",
+        "El stock cambió mientras editabas. Cierra el formulario, ábrelo de nuevo y vuelve a ajustar la cantidad.",
+      );
+    }
+    return updated;
   }
 
   async delete(id: string): Promise<void> {

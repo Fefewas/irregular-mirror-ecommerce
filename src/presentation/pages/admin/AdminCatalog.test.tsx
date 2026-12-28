@@ -2,8 +2,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CategoryFormDialog from "../../components/admin/CategoryFormDialog";
-import type { Category } from "../../../domain/catalog";
+import type { Category, Product } from "../../../domain/catalog";
 import ProductFormDialog from "../../components/admin/ProductFormDialog";
+import { renderWithServices } from "../../../test/renderWithServices";
 
 // jsdom no implementa ResizeObserver y Radix Switch lo necesita.
 beforeEach(() => {
@@ -22,7 +23,7 @@ afterEach(cleanup);
 describe("formularios del catálogo", () => {
   it("envía category_id null, no una cadena vacía, sin categoría", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(
+    renderWithServices(
       <ProductFormDialog
         open
         onOpenChange={() => {}}
@@ -87,5 +88,47 @@ describe("formularios del catálogo", () => {
 
     view.rerender(dialog(true, null));
     expect(nameField().value).toBe("");
+  });
+});
+
+describe("stock al editar un producto", () => {
+  const product = {
+    id: "p1",
+    name: "Espejo Ola",
+    slug: "espejo-ola",
+    price: 100000,
+    stock: 10,
+    images: [],
+  } as unknown as Product;
+
+  async function save(newStock?: string) {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    renderWithServices(
+      <ProductFormDialog
+        open
+        onOpenChange={() => {}}
+        product={product}
+        categories={[]}
+        onSave={onSave}
+      />,
+    );
+    const user = userEvent.setup();
+    if (newStock !== undefined) {
+      const stock = screen.getAllByRole("spinbutton")[2];
+      await user.clear(stock);
+      await user.type(stock, newStock);
+    }
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    return onSave.mock.calls[0][0];
+  }
+
+  it("no envía el stock si no se cambió", async () => {
+    const payload = await save();
+    expect(payload).not.toHaveProperty("stock");
+    expect(payload).not.toHaveProperty("expected_stock");
+  });
+
+  it("al cambiarlo envía también la cantidad que se estaba viendo", async () => {
+    expect(await save("15")).toMatchObject({ stock: 15, expected_stock: 10 });
   });
 });

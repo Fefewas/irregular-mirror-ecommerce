@@ -55,5 +55,6 @@ export function subscribeToSession(callback: () => void): () => void {
 export const sessionStore: SessionStore = {
   getToken: getAdminToken,
   save: setAdminToken,
+  clear: clearAdminToken,
   subscribe: subscribeToSession,
 };

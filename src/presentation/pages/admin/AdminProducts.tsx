@@ -112,6 +112,8 @@ export default function AdminProducts() {
       console.error("Error guardando producto:", error);
 
       toast.error(errorMessage(error, "No se pudo guardar el producto."));
+      // Para que al reabrir se vean los datos actuales (p. ej. el stock tras una venta).
+      await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
     }
   };
 

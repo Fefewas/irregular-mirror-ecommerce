@@ -19,7 +19,12 @@ export interface ProductRepository {
   findByIds(ids: string[]): Promise<ProductWithCategory[]>;
   findWithFilters(filters: ProductFilters): Promise<ProductWithCategory[]>;
   create(data: ProductInsert): Promise<ProductRow>;
-  update(id: string, data: Partial<ProductInsert>): Promise<ProductRow>;
+  /** Devuelve null si se pidió `expectedStock` y el stock ya es otro. */
+  update(
+    id: string,
+    data: Partial<ProductInsert>,
+    expectedStock?: number,
+  ): Promise<ProductRow | null>;
   delete(id: string): Promise<void>;
 }
 

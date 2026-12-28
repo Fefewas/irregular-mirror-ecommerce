@@ -114,6 +114,39 @@ describe("rutas de la aplicación", () => {
   });
 });
 
+describe("resumen del panel", () => {
+  it("muestra los pedidos recientes y cuántos hay por enviar", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      Response.json({
+        success: true,
+        data: String(input).includes("/orders")
+          ? [{ ...order, status: "pagado" }]
+          : [],
+      }),
+    );
+    setAdminToken(fakeToken(3600));
+    open("/admin");
+
+    expect(await screen.findByText("IM-1")).toBeTruthy();
+    const card = screen.getByRole("link", { name: /Por enviar/ });
+    expect(within(card).getByText("1")).toBeTruthy();
+  });
+});
+
+describe("sesión de administrador", () => {
+  it("cierra la sesión desde el panel", async () => {
+    setAdminToken(fakeToken(3600));
+    open("/admin/productos");
+
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: "Cerrar sesión" }))[0],
+    );
+
+    expect(await screen.findByLabelText(/contraseña|password/i)).toBeTruthy();
+    expect(localStorage.getItem("admin_token")).toBeNull();
+  });
+});
+
 describe("consultas de la tienda", () => {
   it.each(["/", "/catalogo"])("%s pide solo productos activos", async (path) => {
     open(path);

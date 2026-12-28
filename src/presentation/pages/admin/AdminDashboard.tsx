@@ -14,6 +14,7 @@ import {
 import { formatCOP } from "../../lib/formatCurrency";
 
 import { summarizeInventory } from "../../../domain/inventory";
+import { summarizeOrders } from "../../../domain/order";
 import { useServices } from "../../services";
 
 export default function AdminDashboard() {
@@ -37,30 +38,41 @@ export default function AdminDashboard() {
     value: inventoryValue,
   } = summarizeInventory(products);
 
-  /*
-   * Estas métricas quedarán conectadas cuando
-   * implementemos los endpoints de estadísticas/pedidos.
-   */
-  const pendingOrders = 0;
-  const monthlySales = 0;
+  const {
+    data: orders = [],
+    isLoading: ordersLoading,
+    isError: ordersError,
+  } = useQuery({
+    queryKey: ["admin-orders"],
+    queryFn: () => services.orders.list(),
+  });
+
+  const { toShip, unpaid, monthlySales } = summarizeOrders(orders, new Date());
+  // La API los entrega del más reciente al más antiguo.
+  const recentOrders = orders.slice(0, 5);
+  // Sin datos no se muestra un 0, que se leería como "no hay ventas".
+  const orderValue = (value: string | number) =>
+    ordersLoading || ordersError ? "—" : value;
 
   const isLoading = productsLoading || categoriesLoading;
 
   const stats = [
     {
-      label: "Pedidos pendientes",
-      value: pendingOrders,
+      label: "Por enviar",
+      value: orderValue(toShip),
       icon: ShoppingBag,
       to: "/admin/pedidos",
-      description: "Requieren atención",
+      description: ordersError
+        ? "No se pudieron cargar"
+        : `Pagados sin despachar · ${unpaid} sin pagar`,
       accent: true,
     },
     {
       label: "Ventas del mes",
-      value: formatCOP(monthlySales),
+      value: orderValue(formatCOP(monthlySales)),
       icon: DollarSign,
       to: "/admin/pedidos",
-      description: "Ingresos registrados",
+      description: "Pedidos confirmados de este mes",
       accent: true,
     },
     {
@@ -70,6 +82,7 @@ export default function AdminDashboard() {
       to: "/admin/productos",
       description: "Productos por reponer",
       accent: false,
+      isInventory: true,
     },
     {
       label: "Agotados",
@@ -78,6 +91,7 @@ export default function AdminDashboard() {
       to: "/admin/productos",
       description: "Sin unidades disponibles",
       accent: false,
+      isInventory: true,
     },
   ];
 
@@ -108,7 +122,7 @@ export default function AdminDashboard() {
             <Link
               key={stat.label}
               to={stat.to}
-              className="group rounded-2xl border border-border bg-card p-5 hover:border-primary/30 transition-colors"
+              className="group min-w-0 rounded-2xl border border-border bg-card p-5 hover:border-primary/30 transition-colors"
             >
               <div className="flex items-center justify-between mb-4">
                 <span className="text-sm text-muted-foreground font-body">
@@ -122,8 +136,8 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <p className="font-display text-2xl sm:text-3xl font-semibold text-primary">
-                {isLoading ? "—" : stat.value}
+              <p className="font-display text-2xl sm:text-3xl font-semibold text-primary wrap-anywhere">
+                {stat.isInventory && isLoading ? "—" : stat.value}
               </p>
 
               <p className="text-xs text-muted-foreground font-body mt-1">
@@ -137,7 +151,7 @@ export default function AdminDashboard() {
       {/* Inventory + low stock */}
       <div className="grid lg:grid-cols-2 gap-6 mb-6">
         {/* Inventory */}
-        <div className="rounded-2xl border border-border bg-card p-6">
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-6">
           <div className="flex items-center justify-between mb-5">
             <div>
               <h2 className="font-display text-xl font-semibold text-primary">
@@ -190,7 +204,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Low stock */}
-        <div className="rounded-2xl border border-border bg-card p-6">
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-6">
           <div className="flex items-center justify-between mb-5">
             <div>
               <h2 className="font-display text-xl font-semibold text-primary">
@@ -283,13 +297,41 @@ export default function AdminDashboard() {
           </Link>
         </div>
 
-        <div className="py-8 text-center">
-          <ShoppingBag className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
-
-          <p className="text-sm text-muted-foreground font-body">
-            Los pedidos aparecerán aquí cuando se implemente la consulta.
+        {ordersLoading || ordersError || recentOrders.length === 0 ? (
+          <p
+            role={ordersError ? "alert" : "status"}
+            className="py-8 text-center text-sm text-muted-foreground font-body"
+          >
+            {ordersLoading
+              ? "Cargando pedidos…"
+              : ordersError
+                ? "No se pudieron cargar los pedidos. Recarga la página."
+                : "Aún no hay pedidos."}
           </p>
-        </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {recentOrders.map((order) => (
+              <li
+                key={order.id}
+                className="flex items-center justify-between gap-3 py-3 text-sm font-body"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium">{order.order_number}</p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {order.customer_name} ·{" "}
+                    {new Date(order.created_at).toLocaleDateString("es-CO")}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="font-medium">{formatCOP(order.total)}</p>
+                  <p className="text-xs text-muted-foreground capitalize">
+                    {order.status}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {/* Quick actions */}

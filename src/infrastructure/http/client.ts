@@ -27,7 +27,8 @@ export async function apiFetch<T>(
   { auth = false, ...options }: ApiFetchOptions = {},
 ): Promise<T> {
   const headers = new Headers(options.headers);
-  if (!headers.has("Content-Type")) {
+  // Con FormData el navegador pone el Content-Type y su separador.
+  if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
   const token = auth ? getAdminToken() : null;

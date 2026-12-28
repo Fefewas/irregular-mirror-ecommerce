@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +21,8 @@ import {
 import { Loader2 } from "lucide-react";
 import { useDraft } from "../../hooks/useDraft";
 import { slugify } from "../../../domain/slugify";
+import { errorMessage } from "../../lib/errorMessage";
+import { useServices } from "../../services";
 import type { Category, Product, ProductInput, ProductShape } from "../../../domain/catalog";
 
 const SHAPES: ProductShape[] = [
@@ -105,6 +107,45 @@ export default function ProductFormDialog({
   const isEdit = Boolean(product);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useDraft(product, open, toForm);
+  const { products } = useServices();
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  // Cambia al abrir, cerrar o cambiar de producto: una subida que termine tarde
+  // no debe caer en otro formulario.
+  const draftId = useRef(0);
+  useEffect(
+    () => () => {
+      draftId.current += 1;
+      setUploading(false);
+      setUploadError("");
+    },
+    [product, open],
+  );
+
+  const handleFiles = async (input: HTMLInputElement) => {
+    const files = Array.from(input.files ?? []);
+    input.value = ""; // permite volver a elegir el mismo archivo
+    if (!files.length) return;
+    const draft = draftId.current;
+    setUploading(true);
+    setUploadError("");
+    for (const file of files) {
+      try {
+        const url = await products.uploadImage(file);
+        if (draft !== draftId.current) return;
+        setForm((prev) => ({
+          ...prev,
+          images: [prev.images.trim(), url].filter(Boolean).join("\n"),
+        }));
+      } catch (error) {
+        if (draft !== draftId.current) return;
+        setUploadError(
+          `${file.name}: ${errorMessage(error, "No se pudo subir la imagen.")}`,
+        );
+      }
+    }
+    setUploading(false);
+  };
 
   const set = <K extends keyof ProductForm>(field: K, value: ProductForm[K]) =>
     setForm((prev) => {
@@ -130,6 +171,11 @@ export default function ProductFormDialog({
         .map((s) => s.trim())
         .filter(Boolean),
     };
+    // Al editar, el stock solo viaja si se cambió.
+    if (product) {
+      if (payload.stock === product.stock) delete payload.stock;
+      else payload.expected_stock = product.stock;
+    }
     try {
       await onSave(payload);
     } finally {
@@ -289,14 +335,42 @@ export default function ProductFormDialog({
           </div>
 
           <div>
-            <Label>Imágenes (una URL por línea)</Label>
+            <Label htmlFor="product-images">Imágenes (una URL por línea)</Label>
             <Textarea
+              id="product-images"
               value={form.images}
               onChange={(e) => set("images", e.target.value)}
               className="mt-1.5"
               rows={3}
               placeholder="https://..."
             />
+            <Label htmlFor="product-image-files" className="mt-3 block">
+              Subir imágenes
+            </Label>
+            <Input
+              id="product-image-files"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              disabled={uploading}
+              onChange={(e) => void handleFiles(e.target)}
+              aria-describedby="product-image-help"
+              className="mt-1.5"
+            />
+            <p id="product-image-help" className="mt-1 text-xs text-muted-foreground">
+              JPEG, PNG o WebP, máximo 5 MB cada una. Guarda el producto para
+              conservarlas.
+            </p>
+            {uploading && (
+              <p role="status" className="mt-1 text-xs text-muted-foreground">
+                Subiendo…
+              </p>
+            )}
+            {uploadError && (
+              <p role="alert" className="mt-1 text-xs text-destructive">
+                {uploadError}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-6 pt-2">
@@ -324,7 +398,7 @@ export default function ProductFormDialog({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving || uploading}>
               {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
               {isEdit ? "Guardar cambios" : "Crear producto"}
             </Button>

@@ -14,7 +14,8 @@ export class BaseRepository {
   async findAll(): Promise<OrderRow[]> {
     const { data, error } = await this.supabase
       .from(this.table)
-      .select("*");
+      .select("*")
+      .order("created_at", { ascending: false });
     if (error) throw error;
     return data;
   }

@@ -69,9 +69,12 @@ export default function AdminOrders() {
 
       setSelected(null);
 
-      await queryClient.invalidateQueries({
-        queryKey: ["admin-orders"],
-      });
+      // El cambio de estado puede mover el inventario.
+      await Promise.all(
+        ["admin-orders", "admin-products", "products"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
     } catch (error) {
       console.error("Error actualizando estado:", error);
 
