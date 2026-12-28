@@ -12,8 +12,7 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import { formatCOP } from "../lib/formatCurrency";
-import { ChevronLeft, Loader2, CheckCircle } from "lucide-react";
-import { motion } from "framer-motion";
+import { ChevronLeft, Loader2 } from "lucide-react";
 import { errorMessage } from "../lib/errorMessage";
 
 const DEPARTMENTS = [
@@ -59,7 +58,6 @@ export default function Checkout() {
   const { cart, placeOrder } = useServices();
   const [items, setItems] = useState(() => cart.items());
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
@@ -77,6 +75,13 @@ export default function Checkout() {
       setItems(cart.items());
     });
   }, [cart]);
+
+  // Al volver atrás desde Wompi el navegador puede restaurar la página ocupada.
+  useEffect(() => {
+    const release = () => setSubmitting(false);
+    window.addEventListener("pageshow", release);
+    return () => window.removeEventListener("pageshow", release);
+  }, []);
 
   const subtotal = cartTotal(items);
 
@@ -101,9 +106,8 @@ export default function Checkout() {
     setError(null);
 
     try {
+      // Si todo va bien, el navegador sale hacia Wompi: el botón sigue ocupado.
       await placeOrder({ ...form });
-
-      setSuccess(true);
     } catch (err) {
       setError(
         errorMessage(
@@ -111,42 +115,9 @@ export default function Checkout() {
           "No fue posible crear el pedido. Intenta nuevamente.",
         ),
       );
-    } finally {
       setSubmitting(false);
     }
   };
-
-  if (success) {
-    return (
-      <div className="min-h-screen flex items-center justify-center pt-20 pb-20">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="text-center space-y-6 max-w-md mx-auto px-4"
-        >
-          <div className="w-20 h-20 rounded-full bg-accent/10 flex items-center justify-center mx-auto">
-            <CheckCircle className="w-10 h-10 text-accent" />
-          </div>
-
-          <h1 className="font-display text-4xl font-semibold text-primary">
-            ¡Pedido Recibido!
-          </h1>
-
-          <p className="font-body text-muted-foreground leading-relaxed">
-            Hemos recibido tu pedido exitosamente. Te contactaremos pronto para
-            confirmar los detalles del envío y el pago.
-          </p>
-
-          <Button
-            asChild
-            className="rounded-full font-body bg-accent text-accent-foreground hover:bg-accent/90"
-          >
-            <Link to="/">Volver al Inicio</Link>
-          </Button>
-        </motion.div>
-      </div>
-    );
-  }
 
   if (items.length === 0) {
     return (
@@ -341,10 +312,10 @@ export default function Checkout() {
                   {submitting ? (
                     <Loader2 className="w-4 h-4 animate-spin mr-2" />
                   ) : null}
-                  Confirmar Pedido
+                  Ir a pagar
                 </Button>
                 <p className="text-xs text-muted-foreground text-center font-body">
-                  Te contactaremos para coordinar el pago y envío
+                  Pagarás de forma segura en Wompi.
                 </p>
               </div>
             </div>

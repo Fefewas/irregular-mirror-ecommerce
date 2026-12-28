@@ -13,7 +13,9 @@ import type {
   CreateOrderResult,
   Order,
   OrderStatus,
+  ShippingDetails,
 } from "../domain/order";
+import type { PaymentResult } from "../domain/payment";
 
 export interface ProductGateway {
   list(filters?: ProductFilters): Promise<CatalogProduct[]>;
@@ -33,6 +35,15 @@ export interface OrderGateway {
   list(): Promise<Order[]>;
   create(data: CreateOrderInput): Promise<CreateOrderResult>;
   updateStatus(id: string, status: OrderStatus): Promise<Order>;
+}
+
+export interface PaymentGateway {
+  getResult(transactionId: string): Promise<PaymentResult>;
+}
+
+/** Página de pago externa: abrirla saca al cliente de la tienda. */
+export interface PaymentPage {
+  open(payment: CreateOrderResult["wompi"], details: ShippingDetails): void;
 }
 
 export interface AuthGateway {

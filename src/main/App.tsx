@@ -14,6 +14,7 @@ import ScrollToTop from "../presentation/components/ScrollToTop";
 import ProductDetail from "../presentation/pages/ProductDetail";
 import About from "../presentation/pages/About";
 import Checkout from "../presentation/pages/Checkout";
+import PaymentResult from "../presentation/pages/PaymentResult";
 import PageNotFound from "../presentation/pages/PageNotFound";
 
 // Admin
@@ -40,6 +41,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/catalogo" element={<Catalog />} />
           <Route path="/checkout" element={<Checkout />} />
+          <Route path="/pago/resultado" element={<PaymentResult />} />
           <Route path="/producto/:slug" element={<ProductDetail />} />
           <Route path="/nosotros" element={<About />} />
         </Route>

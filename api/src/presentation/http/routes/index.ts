@@ -1,6 +1,7 @@
 import express from "express";
 import type { AuthService } from "../../../application/authService";
 import type { CategoryService } from "../../../application/categoryService";
+import type { PaymentStatusService } from "../../../application/paymentStatusService";
 import type { OrderService } from "../../../application/orderService";
 import type { PaymentWebhookService } from "../../../application/paymentWebhookService";
 import type { TokenService } from "../../../application/ports/services";
@@ -9,6 +10,7 @@ import type { StorageService } from "../../../application/storageService";
 import { createAuthController } from "../controllers/authController";
 import { createCategoryController } from "../controllers/categoryController";
 import { createOrderController } from "../controllers/orderController";
+import { createPaymentController } from "../controllers/paymentController";
 import { createProductController } from "../controllers/productController";
 import { createStorageController } from "../controllers/storageController";
 import { createWebhookController } from "../controllers/webhookController";
@@ -16,6 +18,7 @@ import { createAuthMiddleware } from "../middlewares/auth";
 import { createAuthRoutes } from "./auth";
 import { createCategoryRoutes } from "./categories";
 import { createOrderRoutes } from "./orders";
+import { createPaymentRoutes } from "./payments";
 import { createProductRoutes } from "./products";
 import { createStorageRoutes } from "./storage";
 import { createWebhookRoutes } from "./webhooks";
@@ -25,6 +28,7 @@ export type HttpDependencies = {
   categoryService: CategoryService;
   orderService: OrderService;
   paymentWebhookService: PaymentWebhookService;
+  paymentStatusService: PaymentStatusService;
   productService: ProductService;
   storageService: StorageService;
   tokenService: TokenService;
@@ -51,6 +55,10 @@ export function createRouter(deps: HttpDependencies) {
   router.use(
     "/wehooks",
     createWebhookRoutes(createWebhookController(deps.paymentWebhookService)),
+  );
+  router.use(
+    "/payments",
+    createPaymentRoutes(createPaymentController(deps.paymentStatusService)),
   );
   router.use(
     "/orders",

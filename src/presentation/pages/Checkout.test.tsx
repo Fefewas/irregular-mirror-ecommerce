@@ -2,6 +2,7 @@ import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { wompiCheckoutPage } from "../../infrastructure/payments/wompiCheckoutPage";
 import { services } from "../../main/container";
 import type { Product } from "../../domain/catalog";
 import Checkout from "./Checkout";
@@ -18,6 +19,9 @@ const product = {
 async function fillAndSubmit(response: Response) {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response);
   vi.stubGlobal("fetch", fetchMock);
+  const openPayment = vi
+    .spyOn(wompiCheckoutPage, "open")
+    .mockImplementation(() => {});
   services.cart.add(product, 2);
   const { container } = renderWithServices(
     <MemoryRouter>
@@ -30,8 +34,8 @@ async function fillAndSubmit(response: Response) {
   for (const [index, value] of values.entries()) {
     await user.type(inputs[index], value);
   }
-  await user.click(screen.getByRole("button", { name: "Confirmar Pedido" }));
-  return fetchMock;
+  await user.click(screen.getByRole("button", { name: "Ir a pagar" }));
+  return { fetchMock, openPayment };
 }
 
 afterEach(() => {
@@ -49,15 +53,17 @@ describe("Checkout", () => {
     expect(screen.getByText("Tu carrito está vacío")).toBeTruthy();
   });
 
-  it("envía solo ids y cantidades: los precios los calcula la API", async () => {
-    const fetchMock = await fillAndSubmit(
-      Response.json({ success: true, data: {} }, { status: 201 }),
+  it("envía solo ids y cantidades y abre el pago sin vaciar el carrito", async () => {
+    const wompi = { reference: "IM-1" };
+    const { fetchMock, openPayment } = await fillAndSubmit(
+      Response.json({ success: true, data: { wompi } }, { status: 201 }),
     );
 
-    expect(await screen.findByText("¡Pedido Recibido!")).toBeTruthy();
+    await vi.waitFor(() => expect(openPayment).toHaveBeenCalledOnce());
+    expect(openPayment.mock.calls[0][0]).toEqual(wompi);
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     expect(body.items).toEqual([{ product_id: "p1", quantity: 2 }]);
-    expect(services.cart.items()).toEqual([]);
+    expect(services.cart.items()).toHaveLength(1);
   });
 
   it("muestra el error de la API y conserva el carrito", async () => {

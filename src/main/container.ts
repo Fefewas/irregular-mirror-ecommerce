@@ -6,7 +6,9 @@ import { createSignIn } from "../application/signIn";
 import { authGateway } from "../infrastructure/http/auth";
 import { categoryGateway } from "../infrastructure/http/categories";
 import { orderGateway } from "../infrastructure/http/orders";
+import { paymentGateway } from "../infrastructure/http/payments";
 import { productGateway } from "../infrastructure/http/products";
+import { wompiCheckoutPage } from "../infrastructure/payments/wompiCheckoutPage";
 import { cartStorage } from "../infrastructure/storage/cartStorage";
 import { sessionStore } from "../infrastructure/storage/session";
 
@@ -16,8 +18,9 @@ export const services: AppServices = {
   products: productGateway,
   categories: categoryGateway,
   orders: orderGateway,
+  payments: paymentGateway,
   cart,
   session: sessionStore,
-  placeOrder: createPlaceOrder(orderGateway, cart),
+  placeOrder: createPlaceOrder(orderGateway, cart, wompiCheckoutPage),
   signIn: createSignIn(authGateway, sessionStore),
 };

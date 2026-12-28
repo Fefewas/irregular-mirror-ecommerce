@@ -46,6 +46,8 @@ export type CreateOrderInput = {
   items: { product_id: string; quantity: number }[];
 };
 
+export type ShippingDetails = Omit<CreateOrderInput, "items">;
+
 export type CreateOrderResult = {
   order: Order;
   wompi: {

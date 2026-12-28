@@ -4,6 +4,7 @@ import { AuthService } from "../application/authService";
 import { CategoryService } from "../application/categoryService";
 import { OrderService } from "../application/orderService";
 import { PaymentEmailOutboxService } from "../application/paymentEmailOutboxService";
+import { PaymentStatusService } from "../application/paymentStatusService";
 import { PaymentWebhookService } from "../application/paymentWebhookService";
 import { ProductService } from "../application/productService";
 import { StorageService } from "../application/storageService";
@@ -51,8 +52,10 @@ export const paymentEmailOutboxService = new PaymentEmailOutboxService(
   orderRepository,
   emailService,
 );
+export const wompiGateway = new WompiGateway(env.wompi);
+export const paymentStatusService = new PaymentStatusService(wompiGateway);
 export const paymentWebhookService = new PaymentWebhookService(
-  new WompiGateway(env.wompi),
+  wompiGateway,
   orderRepository,
   paymentEmailOutboxService,
 );

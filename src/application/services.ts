@@ -3,6 +3,7 @@ import type { createPlaceOrder } from "./checkout";
 import type {
   CategoryGateway,
   OrderGateway,
+  PaymentGateway,
   ProductGateway,
   SessionStore,
 } from "./ports";
@@ -13,6 +14,7 @@ export type AppServices = {
   products: ProductGateway;
   categories: CategoryGateway;
   orders: OrderGateway;
+  payments: PaymentGateway;
   cart: Cart;
   session: SessionStore;
   placeOrder: ReturnType<typeof createPlaceOrder>;

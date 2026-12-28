@@ -35,6 +35,10 @@ La API requiere `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `JWT_SECRET`, `JWT_EXPIRE
 
 Para crear pedidos con firma de checkout configura `WOMPI_PUBLIC_KEY` y `WOMPI_INTEGRITY_KEY`. El webhook también requiere `WOMPI_BASE_URL`, `WOMPI_PRIVATE_KEY` y `WOMPI_EVENTS_KEY`. Configura las credenciales SMTP `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` y `EMAIL_FROM` para enviar notificaciones.
 
+El checkout redirige al [Web Checkout de Wompi](https://docs.wompi.co/docs/colombia/widget-checkout-web/) y Wompi devuelve al cliente a `/pago/resultado?id=…`, que consulta `GET /api/payments/transactions/:id`. Esa página solo informa: el pedido lo actualiza el webhook. El servidor que aloje el frontend debe servir `index.html` en esa ruta.
+
+Para probar usa las llaves de sandbox (`pub_test_`, `prv_test_`, `test_events_`, `test_integrity_`) y `WOMPI_BASE_URL=https://sandbox.wompi.co/v1`; en producción, las `prod_` y `https://production.wompi.co/v1`. Todas deben ser del mismo ambiente. Tarjetas de prueba: `4242 4242 4242 4242` (aprobada) y `4111 1111 1111 1111` (rechazada). El webhook necesita una URL pública, así que en local solo llega a través de un túnel.
+
 Antes de desplegar esta versión, ejecuta `api/database/migrations/20261227_payment_email_outbox.sql` en el SQL Editor de Supabase. El webhook usa la ruta existente `POST /api/wehooks/wompi`; conserva esa URL al configurarla en Wompi. Las notificaciones se guardan en una outbox y se reintentan con espera incremental. La entrega es al menos una vez: si el proceso cae después de que SMTP acepte el mensaje y antes de marcarlo enviado, el correo podría duplicarse.
 
 ### Errores de la API
