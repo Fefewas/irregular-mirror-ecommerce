@@ -40,6 +40,6 @@ Lee el `SKILL.md` correspondiente y síguelo cuando aplique:
 - Frontend: `npm run typecheck`, `npm test` (Vitest), `npm run build` y `npm run lint`.
 - API: `npm --prefix api run typecheck` y `npm --prefix api test`; el script de pruebas compila y ejecuta los casos existentes con `node:test`.
 - Usa `node --check` para archivos JavaScript modificados cuando no queden cubiertos por la suite.
-- El lint puede reportar problemas preexistentes del frontend. Distingue esos resultados de errores introducidos por el cambio y no amplíes el alcance para corregirlos sin necesidad.
+- El lint debe pasar sin errores; la CI (`.github/workflows/ci.yml`) lo exige junto con typecheck, pruebas y build.
 
 Las guías de `.github/instructions/` adaptan recomendaciones de la colección comunitaria [github/awesome-copilot](https://github.com/github/awesome-copilot), no son una copia literal y están acotadas a este proyecto.

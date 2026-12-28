@@ -59,3 +59,5 @@ export const paymentWebhookService = new PaymentWebhookService(
   orderRepository,
   paymentEmailOutboxService,
 );
+
+export const trustProxy = env.trustProxy;

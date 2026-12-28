@@ -151,8 +151,10 @@ export default function Checkout() {
                 </h2>
 
                 <div>
-                  <Label className="font-body">Nombre completo *</Label>
+                  <Label htmlFor="customer_name" className="font-body">Nombre completo *</Label>
                   <Input
+                    id="customer_name"
+                    autoComplete="name"
                     required
                     value={form.customer_name}
                     onChange={(e) =>
@@ -164,8 +166,10 @@ export default function Checkout() {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <Label className="font-body">Correo electrónico *</Label>
+                    <Label htmlFor="customer_email" className="font-body">Correo electrónico *</Label>
                     <Input
+                      id="customer_email"
+                      autoComplete="email"
                       type="email"
                       required
                       value={form.customer_email}
@@ -176,8 +180,10 @@ export default function Checkout() {
                     />
                   </div>
                   <div>
-                    <Label className="font-body">Teléfono *</Label>
+                    <Label htmlFor="customer_phone" className="font-body">Teléfono *</Label>
                     <Input
+                      id="customer_phone"
+                      autoComplete="tel"
                       type="tel"
                       required
                       value={form.customer_phone}
@@ -190,8 +196,10 @@ export default function Checkout() {
                 </div>
 
                 <div>
-                  <Label className="font-body">Dirección *</Label>
+                  <Label htmlFor="shipping_address" className="font-body">Dirección *</Label>
                   <Input
+                    id="shipping_address"
+                    autoComplete="street-address"
                     required
                     value={form.shipping_address}
                     onChange={(e) =>
@@ -204,8 +212,10 @@ export default function Checkout() {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <Label className="font-body">Ciudad *</Label>
+                    <Label htmlFor="shipping_city" className="font-body">Ciudad *</Label>
                     <Input
+                      id="shipping_city"
+                      autoComplete="address-level2"
                       required
                       value={form.shipping_city}
                       onChange={(e) =>
@@ -215,14 +225,14 @@ export default function Checkout() {
                     />
                   </div>
                   <div>
-                    <Label className="font-body">Departamento *</Label>
+                    <Label htmlFor="shipping_department" className="font-body">Departamento *</Label>
                     <Select
                       value={form.shipping_department}
                       onValueChange={(v) =>
                         handleChange("shipping_department", v)
                       }
                     >
-                      <SelectTrigger className="mt-1.5 rounded-xl">
+                      <SelectTrigger id="shipping_department" className="mt-1.5 rounded-xl">
                         <SelectValue placeholder="Seleccionar" />
                       </SelectTrigger>
                       <SelectContent>
@@ -237,8 +247,9 @@ export default function Checkout() {
                 </div>
 
                 <div>
-                  <Label className="font-body">Notas de envío (opcional)</Label>
+                  <Label htmlFor="shipping_notes" className="font-body">Notas de envío (opcional)</Label>
                   <Textarea
+                    id="shipping_notes"
                     value={form.shipping_notes}
                     onChange={(e) =>
                       handleChange("shipping_notes", e.target.value)

@@ -31,6 +31,18 @@ Configura las variables de entorno del backend en `api/.env` y `VITE_API_URL` en
 
 La API requiere `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `ADMIN_USERNAME` y `ADMIN_PASSWORD`. Configura `JWT_EXPIRES_IN` como una duración con unidad, por ejemplo `15m`, `1h` o `1d`. Mantén las credenciales solo en el entorno del backend.
 
+### Integración continua
+
+`.github/workflows/ci.yml` corre en cada pull request y en cada push a `main`: lint, typecheck, pruebas y build del frontend; typecheck y pruebas de la API; y la prueba SQL del inventario. No necesita secretos.
+
+### Seguridad
+
+El login admite 5 intentos fallidos cada 15 minutos por IP, y la consulta de pagos 30 por minuto; al pasarse responden 429. El contador vive en memoria, así que con varias instancias cada una cuenta aparte.
+
+Si la API queda detrás de un proxy o balanceador, define `TRUST_PROXY` con el número de saltos (normalmente `1`). Sin eso, todos los clientes parecen la misma IP.
+
+**Pendiente para cuando haya dominio:** restringir CORS al origen del frontend; hoy acepta cualquiera.
+
 ### Pagos Wompi y notificaciones
 
 Para crear pedidos con firma de checkout configura `WOMPI_PUBLIC_KEY` y `WOMPI_INTEGRITY_KEY`. El webhook también requiere `WOMPI_BASE_URL`, `WOMPI_PRIVATE_KEY` y `WOMPI_EVENTS_KEY`. Configura las credenciales SMTP `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` y `EMAIL_FROM` para enviar notificaciones.
@@ -39,7 +51,11 @@ El checkout redirige al [Web Checkout de Wompi](https://docs.wompi.co/docs/colom
 
 Para probar usa las llaves de sandbox (`pub_test_`, `prv_test_`, `test_events_`, `test_integrity_`) y `WOMPI_BASE_URL=https://sandbox.wompi.co/v1`; en producción, las `prod_` y `https://production.wompi.co/v1`. Todas deben ser del mismo ambiente. Tarjetas de prueba: `4242 4242 4242 4242` (aprobada) y `4111 1111 1111 1111` (rechazada). El webhook necesita una URL pública, así que en local solo llega a través de un túnel.
 
-Antes de desplegar esta versión, ejecuta `api/database/migrations/20261227_payment_email_outbox.sql` en el SQL Editor de Supabase. El webhook usa la ruta existente `POST /api/wehooks/wompi`; conserva esa URL al configurarla en Wompi. Las notificaciones se guardan en una outbox y se reintentan con espera incremental. La entrega es al menos una vez: si el proceso cae después de que SMTP acepte el mensaje y antes de marcarlo enviado, el correo podría duplicarse.
+Antes de desplegar esta versión, ejecuta en el SQL Editor de Supabase, en este orden, `api/database/migrations/20261227_payment_email_outbox.sql` y `20261228_stock_on_payment.sql`.
+
+Al aprobarse un pago se descuenta el inventario. Si no alcanza, el pago se registra igual, el stock queda en 0 y el pedido se marca «Sin stock suficiente» en el panel. Cancelar un pedido no repone existencias, y marcarlo «pagado» a mano tampoco las descuenta. `api/database/tests/run.sh` prueba esta lógica en un Postgres desechable (requiere Docker).
+
+ El webhook usa la ruta existente `POST /api/wehooks/wompi`; conserva esa URL al configurarla en Wompi. Las notificaciones se guardan en una outbox y se reintentan con espera incremental. La entrega es al menos una vez: si el proceso cae después de que SMTP acepte el mensaje y antes de marcarlo enviado, el correo podría duplicarse.
 
 ### Errores de la API
 

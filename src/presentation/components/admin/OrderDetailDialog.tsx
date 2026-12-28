@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -6,6 +6,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "../ui/dialog";
+import { useDraft } from "../../hooks/useDraft";
 import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import {
@@ -27,6 +28,9 @@ const ORDER_STATUSES: OrderStatus[] = [
   "cancelado",
 ];
 
+const toStatus = (order: Order | null): OrderStatus =>
+  order?.status || "pendiente";
+
 type OrderDetailDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -41,11 +45,7 @@ export default function OrderDetailDialog({
   onSave,
 }: OrderDetailDialogProps) {
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<OrderStatus>("pendiente");
-
-  useEffect(() => {
-    if (order) setStatus(order.status || "pendiente");
-  }, [order, open]);
+  const [status, setStatus] = useDraft(order, open, toStatus);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -67,6 +67,12 @@ export default function OrderDetailDialog({
             Pedido {order.order_number}
           </DialogTitle>
         </DialogHeader>
+        {order.stock_shortage && (
+          <p className="rounded-lg border border-destructive p-3 text-sm text-destructive font-body">
+            Sin stock suficiente: el pago se aprobó, pero no había existencias
+            para todo el pedido. Confírmalo con el cliente antes de enviarlo.
+          </p>
+        )}
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Cliente */}
           <div className="space-y-1">

@@ -53,6 +53,27 @@ describe("Checkout", () => {
     expect(screen.getByText("Tu carrito está vacío")).toBeTruthy();
   });
 
+  it("asocia cada campo con su etiqueta", () => {
+    services.cart.add(product, 1);
+    renderWithServices(
+      <MemoryRouter>
+        <Checkout />
+      </MemoryRouter>,
+    );
+
+    for (const name of [
+      /Nombre completo/,
+      /Correo electrónico/,
+      /Teléfono/,
+      /Dirección/,
+      /Ciudad/,
+      /Departamento/,
+      /Notas de envío/,
+    ]) {
+      expect(screen.getByLabelText(name)).toBeTruthy();
+    }
+  });
+
   it("envía solo ids y cantidades y abre el pago sin vaciar el carrito", async () => {
     const wompi = { reference: "IM-1" };
     const { fetchMock, openPayment } = await fillAndSubmit(

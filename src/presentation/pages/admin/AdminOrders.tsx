@@ -223,6 +223,11 @@ export default function AdminOrders() {
                       >
                         {order.status}
                       </span>
+                      {order.stock_shortage && (
+                        <span className="block mt-1 text-xs font-medium text-destructive">
+                          Sin stock suficiente
+                        </span>
+                      )}
                     </td>
 
                     {/* Total */}

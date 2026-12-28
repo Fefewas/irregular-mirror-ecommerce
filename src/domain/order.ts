@@ -29,6 +29,8 @@ export type Order = {
   shipping_department: string | null;
   shipping_notes: string | null;
   items: OrderLineItem[];
+  /** El pago se aprobó pero no había existencias suficientes. */
+  stock_shortage?: boolean;
   subtotal: number;
   shipping_cost: number;
   total: number;

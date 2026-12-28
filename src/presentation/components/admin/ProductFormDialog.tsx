@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "../ui/select";
 import { Loader2 } from "lucide-react";
+import { useDraft } from "../../hooks/useDraft";
 import { slugify } from "../../../domain/slugify";
 import type { Category, Product, ProductInput, ProductShape } from "../../../domain/catalog";
 
@@ -55,6 +56,45 @@ type ProductFormDialogProps = {
   onSave: (payload: ProductInput) => Promise<void>;
 };
 
+function toForm(product: Product | null): ProductForm {
+  if (!product) {
+    return {
+      name: "",
+      slug: "",
+      short_description: "",
+      description: "",
+      price: "",
+      compare_at_price: "",
+      category_id: "",
+      images: "",
+      shape: "orgánico",
+      dimensions: "",
+      material: "",
+      weight: "",
+      stock: "",
+      is_featured: false,
+      is_active: true,
+    };
+  }
+  return {
+    name: product.name || "",
+    slug: product.slug || "",
+    short_description: product.short_description || "",
+    description: product.description || "",
+    price: product.price ?? "",
+    compare_at_price: product.compare_at_price ?? "",
+    category_id: product.category_id || "",
+    images: (product.images || []).join("\n"),
+    shape: product.shape || "orgánico",
+    dimensions: product.dimensions || "",
+    material: product.material || "",
+    weight: product.weight ?? "",
+    stock: product.stock ?? "",
+    is_featured: product.is_featured ?? false,
+    is_active: product.is_active ?? true,
+  };
+}
+
 export default function ProductFormDialog({
   open,
   onOpenChange,
@@ -64,63 +104,7 @@ export default function ProductFormDialog({
 }: ProductFormDialogProps) {
   const isEdit = Boolean(product);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<ProductForm>({
-    name: "",
-    slug: "",
-    short_description: "",
-    description: "",
-    price: "",
-    compare_at_price: "",
-    category_id: "",
-    images: "",
-    shape: "orgánico",
-    dimensions: "",
-    material: "",
-    weight: "",
-    stock: "",
-    is_featured: false,
-    is_active: true,
-  });
-
-  useEffect(() => {
-    if (product) {
-      setForm({
-        name: product.name || "",
-        slug: product.slug || "",
-        short_description: product.short_description || "",
-        description: product.description || "",
-        price: product.price ?? "",
-        compare_at_price: product.compare_at_price ?? "",
-        category_id: product.category_id || "",
-        images: (product.images || []).join("\n"),
-        shape: product.shape || "orgánico",
-        dimensions: product.dimensions || "",
-        material: product.material || "",
-        weight: product.weight ?? "",
-        stock: product.stock ?? "",
-        is_featured: product.is_featured ?? false,
-        is_active: product.is_active ?? true,
-      });
-    } else {
-      setForm({
-        name: "",
-        slug: "",
-        short_description: "",
-        description: "",
-        price: "",
-        compare_at_price: "",
-        category_id: "",
-        images: "",
-        shape: "orgánico",
-        dimensions: "",
-        material: "",
-        weight: "",
-        stock: "",
-        is_featured: false,
-        is_active: true,
-      });
-    }
-  }, [product, open]);
+  const [form, setForm] = useDraft(product, open, toForm);
 
   const set = <K extends keyof ProductForm>(field: K, value: ProductForm[K]) =>
     setForm((prev) => {

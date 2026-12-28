@@ -50,6 +50,7 @@ export type OrderRow = {
   shipping_cost: number;
   total: number;
   created_at: string;
+  stock_shortage?: boolean;
 };
 
 export type OrderInsert = {

@@ -27,10 +27,6 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
     return cart.subscribe(() => setItems(cart.items()));
   }, [cart]);
 
-  useEffect(() => {
-    if (open) setItems(cart.items());
-  }, [open, cart]);
-
   const total = cartTotal(items);
 
   return (

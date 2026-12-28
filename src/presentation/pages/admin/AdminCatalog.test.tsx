@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CategoryFormDialog from "../../components/admin/CategoryFormDialog";
+import type { Category } from "../../../domain/catalog";
 import ProductFormDialog from "../../components/admin/ProductFormDialog";
 
 // jsdom no implementa ResizeObserver y Radix Switch lo necesita.
@@ -63,5 +64,28 @@ describe("formularios del catálogo", () => {
     await user.click(screen.getByRole("button", { name: "Crear categoría" }));
 
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("al reabrir descarta lo escrito y carga el registro elegido", async () => {
+    const category = { id: "c1", name: "Redondos", slug: "redondos" } as Category;
+    const dialog = (open: boolean, value: Category | null) => (
+      <CategoryFormDialog
+        open={open}
+        onOpenChange={() => {}}
+        category={value}
+        onSave={vi.fn()}
+      />
+    );
+    const nameField = () => screen.getAllByRole<HTMLInputElement>("textbox")[0];
+    const view = render(dialog(true, null));
+    const user = userEvent.setup();
+    await user.type(nameField(), "Borrador");
+
+    view.rerender(dialog(false, null));
+    view.rerender(dialog(true, category));
+    expect(nameField().value).toBe("Redondos");
+
+    view.rerender(dialog(true, null));
+    expect(nameField().value).toBe("");
   });
 });

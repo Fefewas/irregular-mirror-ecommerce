@@ -30,8 +30,17 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
   throw new Error("La variable de entorno PORT debe ser un puerto válido.");
 }
 
+// Número de proxies delante de la API. Sin esto, tras un proxy todos los clientes
+// comparten IP y el límite de intentos los bloquearía a todos a la vez.
+const trustProxy = Number(process.env.TRUST_PROXY ?? 0);
+
+if (!Number.isInteger(trustProxy) || trustProxy < 0) {
+  throw new Error("La variable de entorno TRUST_PROXY debe ser un entero.");
+}
+
 const env = {
   port,
+  trustProxy,
   frontendUrl: process.env.FRONTEND_URL,
   supabase: {
     url: requiredEnvironmentVariable("SUPABASE_URL"),

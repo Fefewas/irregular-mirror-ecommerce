@@ -97,7 +97,7 @@ npm run typecheck && npm test && npm run build && npm run lint
 npm --prefix api run typecheck && npm --prefix api test
 ```
 
-El lint tiene errores anteriores: compara con los de antes del cambio. Si se rompe otra prueba, es un hallazgo: quizá guarda una decisión. No la cambies sin entenderla.
+Si se rompe otra prueba, es un hallazgo: quizá guarda una decisión. No la cambies sin entenderla.
 
 ## Si no se puede lograr un rojo directo
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,7 @@ import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { Loader2 } from "lucide-react";
+import { useDraft } from "../../hooks/useDraft";
 import { slugify } from "../../../domain/slugify";
 import type { Category, CategoryInput } from "../../../domain/catalog";
 
@@ -29,6 +30,25 @@ type CategoryFormDialogProps = {
   onSave: (payload: CategoryInput) => Promise<void>;
 };
 
+function toForm(category: Category | null): CategoryForm {
+  if (!category) {
+    return {
+      name: "",
+      slug: "",
+      description: "",
+      image_url: "",
+      display_order: 0,
+    };
+  }
+  return {
+    name: category.name || "",
+    slug: category.slug || "",
+    description: category.description || "",
+    image_url: category.image_url || "",
+    display_order: category.display_order ?? 0,
+  };
+}
+
 export default function CategoryFormDialog({
   open,
   onOpenChange,
@@ -38,33 +58,7 @@ export default function CategoryFormDialog({
   const isEdit = Boolean(category);
   const [saving, setSaving] = useState(false);
 
-  const [form, setForm] = useState<CategoryForm>({
-    name: "",
-    slug: "",
-    description: "",
-    image_url: "",
-    display_order: 0,
-  });
-
-  useEffect(() => {
-    if (category) {
-      setForm({
-        name: category.name || "",
-        slug: category.slug || "",
-        description: category.description || "",
-        image_url: category.image_url || "",
-        display_order: category.display_order ?? 0,
-      });
-    } else {
-      setForm({
-        name: "",
-        slug: "",
-        description: "",
-        image_url: "",
-        display_order: 0,
-      });
-    }
-  }, [category, open]);
+  const [form, setForm] = useDraft(category, open, toForm);
 
   const set = <K extends keyof CategoryForm>(
     field: K,
