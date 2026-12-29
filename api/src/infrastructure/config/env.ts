@@ -1,5 +1,9 @@
-import "dotenv/config";
+import { config } from "dotenv";
 import type { StringValue } from "ms";
+
+// Los secretos van en .env.local; .env queda como respaldo. Gana el primero que
+// defina la variable, y las del sistema tienen prioridad sobre ambos.
+config({ path: process.env.DOTENV_CONFIG_PATH ?? [".env.local", ".env"] });
 
 function requiredEnvironmentVariable(name: string): string {
   const value = process.env[name];

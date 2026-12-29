@@ -11,7 +11,7 @@ export class SupabaseImageStorage implements ImageStorage {
     content: Buffer,
     contentType: string,
   ): Promise<string> {
-    const bucket = this.supabase.storage.from("products");
+    const bucket = this.supabase.storage.from("Products");
     const { error } = await bucket.upload(path, content, {
       contentType,
       upsert: false,

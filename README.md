@@ -27,7 +27,14 @@ npm install
 npm --prefix api install
 ```
 
-Configura las variables de entorno del backend en `api/.env` y `VITE_API_URL` en `.env.local` del frontend. Para desarrollo local, la URL del frontend debe apuntar a la API, normalmente `http://localhost:3000/api`.
+Crea los archivos de entorno a partir de los ejemplos, que explican cada variable, y completa los valores:
+
+```sh
+cp .env.example .env.local
+cp api/.env.example api/.env.local
+```
+
+Los secretos van solo en `api/.env.local`: el backend lo lee primero y usa `api/.env` como respaldo. El frontend toma `VITE_API_URL` del `.env.local` de la raíz. Git ignora ambos `.env.local`. Para desarrollo local, la URL del frontend debe apuntar a la API, normalmente `http://localhost:3000/api`.
 
 La API requiere `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `ADMIN_USERNAME` y `ADMIN_PASSWORD`. Configura `JWT_EXPIRES_IN` como una duración con unidad, por ejemplo `15m`, `1h` o `1d`. Mantén las credenciales solo en el entorno del backend.
 

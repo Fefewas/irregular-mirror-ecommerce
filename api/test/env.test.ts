@@ -1,5 +1,7 @@
 import assert = require("node:assert/strict");
 import { spawnSync } from "node:child_process";
+import fs = require("node:fs");
+import os = require("node:os");
 import path = require("node:path");
 import { test } from "node:test";
 
@@ -78,4 +80,32 @@ test("environment config rejects an invalid JWT expiration", () => {
 
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /JWT_EXPIRES_IN/);
+});
+
+test("environment config reads .env.local before .env", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "env-test-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(directory, ".env.local"), "SUPABASE_URL=https://local.invalid\n");
+  fs.writeFileSync(
+    path.join(directory, ".env"),
+    [
+      "SUPABASE_URL=https://fallback.invalid",
+      "SUPABASE_SECRET_KEY=test-only",
+      "JWT_SECRET=test-only",
+      "JWT_EXPIRES_IN=1h",
+      "ADMIN_USERNAME=test-admin",
+      "ADMIN_PASSWORD=test-only",
+    ].join("\n"),
+  );
+
+  const modulePath = path.join(apiDirectory, "dist/infrastructure/config/env.js");
+  const result = spawnSync(
+    process.execPath,
+    ["-e", `console.log(require(${JSON.stringify(modulePath)}).supabase)`],
+    { cwd: directory, encoding: "utf8", env: { PATH: process.env.PATH } },
+  );
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /https:\/\/local\.invalid/);
+  assert.match(result.stdout, /test-only/);
 });
