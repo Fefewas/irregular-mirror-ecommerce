@@ -25,7 +25,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12">
           <div>
             <h3 className="font-display text-2xl font-semibold mb-4">
-              Irregular mirror
+              Irregular Mirror
             </h3>
 
             <p className="text-primary-foreground/60 font-body text-sm leading-relaxed max-w-sm">

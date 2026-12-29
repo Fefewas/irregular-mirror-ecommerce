@@ -236,6 +236,66 @@ describe("detalle de producto", () => {
   });
 });
 
+describe("mejoras de la página de producto", () => {
+  const wave = {
+    ...product,
+    category_id: "c1",
+    images: ["https://img.test/ola.jpg"],
+  };
+  const other = { ...product, id: "p2", name: "Espejo Otro", slug: "otro" };
+  const sibling = {
+    ...product,
+    id: "p3",
+    name: "Espejo Hermano",
+    slug: "hermano",
+    category_id: "c1",
+  };
+
+  beforeEach(() => {
+    const all = [other, wave, sibling];
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const slug = String(input).match(/\/products\/([^/?]+)$/)?.[1];
+      const data = slug ? all.find((item) => item.slug === slug) : all;
+      return Response.json({ success: true, data });
+    });
+  });
+
+  it("sugiere otros productos, primero los de la misma categoría", async () => {
+    open("/producto/espejo-ola");
+    const section = await screen.findByRole("region", {
+      name: "También te puede gustar",
+    });
+    expect(
+      within(section)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Espejo Hermano", "Espejo Otro"]);
+  });
+
+  it("reinicia la cantidad al pasar a un producto sugerido", async () => {
+    open("/producto/espejo-ola");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Aumentar cantidad" }),
+    );
+    expect(screen.getByText("2")).toBeTruthy();
+    await userEvent.click(await screen.findByText("Espejo Hermano"));
+
+    await screen.findByRole("heading", { level: 1, name: "Espejo Hermano" });
+    expect(screen.queryByText("2")).toBeNull();
+  });
+
+  it("amplía la foto, la acerca y la cierra", async () => {
+    open("/producto/espejo-ola");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Ampliar foto de Espejo Ola" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Acercar foto" }));
+    expect(screen.getByRole("button", { name: "Alejar foto" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Cerrar foto" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("consultas de la tienda", () => {
   it("reutiliza el catálogo al volver a visitarlo", async () => {
     const catalogRequests = () =>

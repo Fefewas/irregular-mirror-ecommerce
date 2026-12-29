@@ -6,10 +6,9 @@ import type { CatalogProduct } from '../../../domain/catalog';
 
 type ProductCardProps = {
   product: CatalogProduct;
-  featured?: boolean;
 };
 
-export default function ProductCard({ product, featured = false }: ProductCardProps) {
+export default function ProductCard({ product }: ProductCardProps) {
   const imageUrl = product.images?.[0];
 
   return (
@@ -18,15 +17,12 @@ export default function ProductCard({ product, featured = false }: ProductCardPr
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-40px' }}
       transition={{ duration: 0.5 }}
-      className={featured ? 'col-span-1 sm:col-span-2' : ''}
     >
       <Link
         to={`/producto/${product.slug || product.id}`}
         className="group block"
       >
-        <div className={`relative overflow-hidden rounded-2xl bg-secondary/30 ${
-          featured ? 'aspect-[16/10]' : 'aspect-[4/5]'
-        }`}>
+        <div className="relative overflow-hidden rounded-2xl bg-secondary/30 aspect-[4/5]">
           {imageUrl ? (
             <img
               src={imageUrl}

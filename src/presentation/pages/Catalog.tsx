@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import ProductCard from "../components/products/ProductCard";
+import ProductGrid, {
+  ProductGridSkeleton,
+} from "../components/products/ProductGrid";
 import { Button } from "../components/ui/button";
 import {
   Select,
@@ -9,7 +11,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
-import { Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import type { ProductShape, ProductSort } from "../../domain/catalog";
 
@@ -121,40 +122,46 @@ export default function Catalog() {
 
           <div className="w-px h-6 bg-border mx-2 hidden sm:block" />
 
-          <Select value={selectedShape} onValueChange={(value) =>
-              setSelectedShape(value as ProductShape | "all")
-            }>
-            <SelectTrigger className="w-36 rounded-full font-body text-sm h-9">
-              <SelectValue placeholder="Forma" />
-            </SelectTrigger>
+          <div className="flex w-full flex-wrap gap-3 sm:w-auto">
+            <Select value={selectedShape} onValueChange={(value) =>
+                setSelectedShape(value as ProductShape | "all")
+              }>
+              <SelectTrigger
+                aria-label="Filtrar por forma"
+                className="min-w-40 flex-1 sm:w-44 sm:flex-none rounded-full font-body text-sm h-9"
+              >
+                <SelectValue placeholder="Forma" />
+              </SelectTrigger>
 
-            <SelectContent>
-              <SelectItem value="all">Todas las formas</SelectItem>
-              <SelectItem value="orgánico">Orgánico</SelectItem>
-              <SelectItem value="geométrico">Geométrico</SelectItem>
-              <SelectItem value="oversized">Oversized</SelectItem>
-              <SelectItem value="clásico">Clásico</SelectItem>
-            </SelectContent>
-          </Select>
+              <SelectContent>
+                <SelectItem value="all">Todas las formas</SelectItem>
+                <SelectItem value="orgánico">Orgánico</SelectItem>
+                <SelectItem value="geométrico">Geométrico</SelectItem>
+                <SelectItem value="oversized">Oversized</SelectItem>
+                <SelectItem value="clásico">Clásico</SelectItem>
+              </SelectContent>
+            </Select>
 
-          <Select value={sortBy} onValueChange={(value) => setSortBy(value as ProductSort)}>
-            <SelectTrigger className="w-36 rounded-full font-body text-sm h-9">
-              <SelectValue placeholder="Ordenar" />
-            </SelectTrigger>
+            <Select value={sortBy} onValueChange={(value) => setSortBy(value as ProductSort)}>
+              <SelectTrigger
+                aria-label="Ordenar productos"
+                className="min-w-40 flex-1 sm:w-44 sm:flex-none rounded-full font-body text-sm h-9"
+              >
+                <SelectValue placeholder="Ordenar" />
+              </SelectTrigger>
 
-            <SelectContent>
-              <SelectItem value="newest">Más recientes</SelectItem>
-              <SelectItem value="price_asc">Menor precio</SelectItem>
-              <SelectItem value="price_desc">Mayor precio</SelectItem>
-            </SelectContent>
-          </Select>
+              <SelectContent>
+                <SelectItem value="newest">Más recientes</SelectItem>
+                <SelectItem value="price_asc">Menor precio</SelectItem>
+                <SelectItem value="price_desc">Mayor precio</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         {/* Products */}
         {isLoading ? (
-          <div className="flex justify-center py-20">
-            <Loader2 className="w-8 h-8 animate-spin text-accent" />
-          </div>
+          <ProductGridSkeleton />
         ) : products.length === 0 ? (
           <div className="text-center py-20">
             <p className="font-body text-muted-foreground text-lg">
@@ -162,15 +169,7 @@ export default function Catalog() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            {products.map((product, i) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                featured={i % 5 === 0 && i > 0}
-              />
-            ))}
-          </div>
+          <ProductGrid products={products} />
         )}
       </div>
     </div>

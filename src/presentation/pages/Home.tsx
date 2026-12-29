@@ -19,11 +19,7 @@ export default function Home() {
 
   return (
     <>
-      <HeroSection
-        heroImage={
-          "https://qrskelpxuuoptbgrgsbv.supabase.co/storage/v1/object/public/Products/Guitar%20mirror/placeholderimage.jpg"
-        }
-      />
+      <HeroSection heroImage="/hero.webp" />
       <FeaturedProducts products={featuredProducts} />
       <ValueProps />
     </>

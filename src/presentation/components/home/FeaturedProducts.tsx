@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { Button } from "../ui/button";
-import ProductCard from "../products/ProductCard";
+import ProductGrid from "../products/ProductGrid";
 import { motion } from "framer-motion";
 import type { CatalogProduct } from "../../../domain/catalog";
 
@@ -10,7 +10,7 @@ export default function FeaturedProducts({ products }: { products: CatalogProduc
   if (!products || products.length === 0) return null;
 
   return (
-    <section className="py-24 sm:py-32">
+    <section className="py-16 sm:py-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -38,15 +38,7 @@ export default function FeaturedProducts({ products }: { products: CatalogProduc
           </Button>
         </motion.div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-          {products.slice(0, 6).map((product, i) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              featured={i === 0}
-            />
-          ))}
-        </div>
+        <ProductGrid products={products.slice(0, 6)} />
       </div>
     </section>
   );
