@@ -71,7 +71,7 @@ La tarifa se cobra una vez por pedido y se edita en `/admin/envios`. Vacía (`nu
 - `GET /api/shipping-rates`: público, lista `{ department, cost, updated_at }`.
 - `PUT /api/shipping-rates/:department`: administrador, recibe `{ "cost": 25000 }` o `{ "cost": null }`.
 
-`POST /api/orders` exige `shipping_department`, `expected_shipping_cost`, `accepts_data_policy: true` y `data_policy_version`. El valor cobrado sale siempre de la base; `expected_shipping_cost` solo se compara. Responde 409 `SHIPPING_COST_CHANGED` si la tarifa cambió y 409 `SHIPPING_UNAVAILABLE` si no hay cobertura; y 409 `DATA_POLICY_CHANGED` si el cliente vio otra versión de la política.
+`POST /api/orders` exige `shipping_department`, `expected_shipping_cost`, `expected_subtotal`, `accepts_data_policy: true` y `data_policy_version`. El valor cobrado sale siempre de la base; `expected_shipping_cost` y `expected_subtotal` (lo que vio el cliente) solo se comparan. Responde 409 `PRODUCT_PRICE_CHANGED` si cambió algún precio, 409 `STORE_OUTDATED` si falta `expected_subtotal` (tienda abierta desde antes de actualizarla), 409 `SHIPPING_COST_CHANGED` si la tarifa cambió, 409 `SHIPPING_UNAVAILABLE` si no hay cobertura y 409 `DATA_POLICY_CHANGED` si el cliente vio otra versión de la política.
 
 ### Políticas y datos del negocio
 
@@ -98,6 +98,8 @@ Los de validación (`VALIDATION_ERROR`) añaden `error.details`, una lista de `{
 ### Borrado lógico
 
 Eliminar un producto o una categoría lo marca con `is_deleted`. Los listados (`GET /api/products`, `GET /api/categories`) y la consulta por slug no lo devuelven. El slug sigue reservado.
+
+Solo los productos activos son públicos: `GET /api/products` exige el JWT de administrador salvo con `active=true`, y `GET /api/products/:slug` responde 404 si el producto está inactivo.
 
 ### Carga de imágenes
 

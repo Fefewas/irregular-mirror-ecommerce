@@ -3,8 +3,13 @@ import { Link } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 export default function About() {
+  usePageMeta(
+    "Nosotros",
+    "Conoce Irregular Mirror: espejos decorativos de formas orgánicas, elaborados en Colombia con técnicas artesanales.",
+  );
   return (
     <div className="pt-24 pb-20">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">

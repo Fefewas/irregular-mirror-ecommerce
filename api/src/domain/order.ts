@@ -29,6 +29,11 @@ export type CreateOrderInput = {
   shipping_notes?: string;
   /** Costo de envío que vio el cliente: solo se compara, nunca se cobra. */
   expected_shipping_cost: number;
+  /**
+   * Subtotal que vio el cliente: solo se compara, nunca se cobra. Una tienda
+   * abierta desde antes de este campo no lo envía y debe recargarse.
+   */
+  expected_subtotal?: number;
   accepts_data_policy: true;
   /** Versión de la política que vio el cliente. */
   data_policy_version: string;
@@ -186,6 +191,25 @@ export function priceOrderLines(
     };
   });
   return { lines, subtotal };
+}
+
+/** El carrito guarda precios del momento en que se agregó cada producto. */
+export function assertExpectedSubtotal(
+  subtotal: number,
+  expectedSubtotal: number | undefined,
+): void {
+  if (expectedSubtotal === undefined) {
+    throw conflict(
+      "STORE_OUTDATED",
+      "La tienda se actualizó. Recarga la página para continuar; tu carrito se conserva.",
+    );
+  }
+  if (toCents(subtotal) !== toCents(expectedSubtotal)) {
+    throw conflict(
+      "PRODUCT_PRICE_CHANGED",
+      "El precio de tu pedido cambió. Revisa el nuevo total antes de pagar.",
+    );
+  }
 }
 
 export function toCents(amount: number): number {

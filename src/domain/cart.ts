@@ -50,6 +50,15 @@ export function setItemQuantity(
   );
 }
 
+/** Pone el precio vigente; lo que ya no está en el catálogo queda igual. */
+export function updatePrices(items: CartItem[], products: Product[]): CartItem[] {
+  const prices = new Map(products.map(({ id, price }) => [id, price]));
+  return items.map((item) => ({
+    ...item,
+    price: prices.get(item.product_id) ?? item.price,
+  }));
+}
+
 export function cartTotal(items: CartItem[]): number {
   return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 }

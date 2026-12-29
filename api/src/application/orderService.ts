@@ -2,6 +2,7 @@ import type { ProductWithCategory } from "../domain/catalog";
 import { DomainError } from "../domain/errors";
 import {
   assertCurrentDataPolicy,
+  assertExpectedSubtotal,
   assertOrderable,
   DATA_POLICY_VERSION,
   formatOrderNumber,
@@ -68,6 +69,7 @@ export class OrderService {
     const productsById = await this.findProducts([...quantities.keys()]);
     assertOrderable(quantities, productsById);
     const { lines, subtotal } = priceOrderLines(data.items, productsById);
+    assertExpectedSubtotal(subtotal, data.expected_subtotal);
 
     const shippingCost = resolveShippingCost(
       await this.shippingRates.findByDepartment(data.shipping_department),

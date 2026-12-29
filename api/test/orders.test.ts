@@ -36,6 +36,7 @@ const customerDetails = {
   shipping_department: "Bogotá D.C.",
   shipping_notes: "Entregar en recepción",
   expected_shipping_cost: 25000,
+  expected_subtotal: 100000,
   accepts_data_policy: true,
   data_policy_version: DATA_POLICY_VERSION,
 };
@@ -119,6 +120,7 @@ test("order creation totals server-side product prices and Wompi amount", async 
     await withServer(async (baseUrl) => {
       const response = await createOrderRequest(baseUrl, {
         ...customerDetails,
+        expected_subtotal: 375000,
         items: [
           { product_id: productId, quantity: 1 },
           { product_id: productId, quantity: 2 },
@@ -224,7 +226,7 @@ test("order creation surfaces persistence failures", async () => {
     {
       id: productId,
       name: "Espejo",
-      price: 100,
+      price: 100000,
       stock: 2,
       is_active: true,
       is_deleted: false,
@@ -408,6 +410,11 @@ test("order creation charges and signs the current shipping rate", async () => {
       });
 
       shippingCost = 25000;
+      // El cliente vio otro precio, más bajo o más alto: no se crea el pedido.
+      await expectConflict("PRODUCT_PRICE_CHANGED", { expected_subtotal: 80000 });
+      await expectConflict("PRODUCT_PRICE_CHANGED", { expected_subtotal: 120000 });
+      await expectConflict("STORE_OUTDATED", { expected_subtotal: undefined });
+
       await expectConflict("DATA_POLICY_CHANGED", {
         data_policy_version: "2020-01-01",
       });
@@ -417,6 +424,7 @@ test("order creation charges and signs the current shipping rate", async () => {
         ["shipping_department", undefined],
         ["shipping_department", ""],
         ["expected_shipping_cost", undefined],
+        ["expected_subtotal", -1],
         ["accepts_data_policy", undefined],
         ["accepts_data_policy", false],
       ] as const) {

@@ -10,6 +10,8 @@ import {
   Truck,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import PageBoundary from "../PageBoundary";
+import { usePageMeta } from "../../hooks/usePageMeta";
 import { useServices } from "../../services";
 
 const navItems = [
@@ -24,6 +26,10 @@ export default function AdminLayout() {
   const location = useLocation();
   const { session } = useServices();
   const queryClient = useQueryClient();
+  const section = navItems.find((item) =>
+    location.pathname.startsWith(item.path),
+  );
+  usePageMeta(section ? `${section.label} · Panel` : "Panel");
 
   const logout = () => {
     session.clear(); // AdminRoute redirige al login
@@ -115,7 +121,9 @@ export default function AdminLayout() {
 
       {/* Content */}
       <main className="flex-1 min-w-0 pt-14 lg:pt-0">
-        <Outlet />
+        <PageBoundary>
+          <Outlet />
+        </PageBoundary>
       </main>
     </div>
   );

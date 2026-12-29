@@ -25,9 +25,10 @@ export class ProductService {
     return this.products.findWithFilters(filters);
   }
 
+  /** Consulta pública: un producto inactivo no se revela. */
   async getBySlug(slug: string): Promise<ProductWithCategory> {
     const product = await this.products.findBySlug(slug);
-    if (!product || product.is_deleted) {
+    if (!product || product.is_deleted || !product.is_active) {
       throw productNotFound();
     }
     return product;

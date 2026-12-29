@@ -13,9 +13,15 @@ import { Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import type { ProductShape, ProductSort } from "../../domain/catalog";
 
+import { usePageMeta } from "../hooks/usePageMeta";
+import { CATEGORIES_STALE_MS, PRODUCTS_STALE_MS } from "../lib/queryCache";
 import { useServices } from "../services";
 
 export default function Catalog() {
+  usePageMeta(
+    "Catálogo",
+    "Explora nuestros espejos decorativos de formas irregulares, hechos a mano en Colombia.",
+  );
   const services = useServices();
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedShape, setSelectedShape] = useState<ProductShape | "all">("all");
@@ -29,6 +35,7 @@ export default function Catalog() {
   } = useQuery({
     queryKey: ["categories"],
     queryFn: () => services.categories.list(),
+    staleTime: CATEGORIES_STALE_MS,
   });
 
   // Obtener productos
@@ -45,6 +52,7 @@ export default function Catalog() {
         sort: sortBy,
         active: true,
       }),
+    staleTime: PRODUCTS_STALE_MS,
   });
   const isLoading = categoriesLoading || productsLoading;
   const error = categoriesError || productsError;

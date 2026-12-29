@@ -7,9 +7,11 @@ import { Label } from "../components/ui/label";
 import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "../components/AuthLayout";
 
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useServices } from "../services";
 
 export default function Login() {
+  usePageMeta("Ingreso al panel");
   const { signIn } = useServices();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");

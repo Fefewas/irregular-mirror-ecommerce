@@ -22,6 +22,7 @@ const orderSchema: ObjectSchema<CreateOrderInput> =
     shipping_department: Joi.string().trim().max(100).required(),
     shipping_notes: Joi.string().trim().max(500).allow(""),
     expected_shipping_cost: Joi.number().integer().min(0).required(),
+    expected_subtotal: Joi.number().min(0),
     accepts_data_policy: Joi.boolean().valid(true).required(),
     data_policy_version: Joi.string().trim().max(20).required(),
     items: Joi.array().items(orderItemSchema).min(1).required(),

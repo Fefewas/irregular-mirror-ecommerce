@@ -15,6 +15,7 @@ const details = {
   shipping_address: "Calle 10 # 2-30",
   shipping_city: "Cali",
   expected_shipping_cost: 25000,
+  expected_subtotal: 100000,
   accepts_data_policy: true,
   data_policy_version: "2026-12-30",
 };

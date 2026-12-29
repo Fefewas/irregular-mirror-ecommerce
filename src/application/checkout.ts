@@ -1,6 +1,6 @@
 import type { ShippingDetails } from "../domain/order";
 import type { Cart } from "./cart";
-import type { OrderGateway, PaymentPage } from "./ports";
+import type { OrderGateway, PaymentPage, ProductGateway } from "./ports";
 
 export function createPlaceOrder(
   orders: OrderGateway,
@@ -21,4 +21,10 @@ export function createPlaceOrder(
     });
     payments.open(wompi, details);
   };
+}
+
+/** Pone en el carrito los precios del catálogo y dice si cambió alguno. */
+export function createRefreshCartPrices(products: ProductGateway, cart: Cart) {
+  return async (): Promise<boolean> =>
+    cart.updatePrices(await products.list({ active: true }));
 }

@@ -19,7 +19,10 @@ import type { ShippingRate } from "../domain/shipping";
 import type { PaymentResult } from "../domain/payment";
 
 export interface ProductGateway {
+  /** Sin `active: true` incluye los inactivos y exige sesión de administrador. */
   list(filters?: ProductFilters): Promise<CatalogProduct[]>;
+  /** null si no existe o está inactivo. */
+  findBySlug(slug: string): Promise<CatalogProduct | null>;
   create(data: ProductInput): Promise<Product>;
   update(id: string, data: ProductInput): Promise<Product>;
   remove(id: string): Promise<void>;

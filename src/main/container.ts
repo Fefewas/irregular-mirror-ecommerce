@@ -1,6 +1,6 @@
 /** Raíz de composición: une los puertos con sus implementaciones. */
 import { createCart } from "../application/cart";
-import { createPlaceOrder } from "../application/checkout";
+import { createPlaceOrder, createRefreshCartPrices } from "../application/checkout";
 import type { AppServices } from "../application/services";
 import { createSignIn } from "../application/signIn";
 import { authGateway } from "../infrastructure/http/auth";
@@ -24,5 +24,6 @@ export const services: AppServices = {
   cart,
   session: sessionStore,
   placeOrder: createPlaceOrder(orderGateway, cart, wompiCheckoutPage),
+  refreshCartPrices: createRefreshCartPrices(productGateway, cart),
   signIn: createSignIn(authGateway, sessionStore),
 };

@@ -1,5 +1,5 @@
 import type { Cart } from "./cart";
-import type { createPlaceOrder } from "./checkout";
+import type { createPlaceOrder, createRefreshCartPrices } from "./checkout";
 import type {
   CategoryGateway,
   OrderGateway,
@@ -20,5 +20,6 @@ export type AppServices = {
   cart: Cart;
   session: SessionStore;
   placeOrder: ReturnType<typeof createPlaceOrder>;
+  refreshCartPrices: ReturnType<typeof createRefreshCartPrices>;
   signIn: ReturnType<typeof createSignIn>;
 };

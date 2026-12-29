@@ -49,6 +49,8 @@ export type CreateOrderInput = {
   shipping_notes?: string;
   /** Costo de envío que vio el cliente; la API lo compara con el vigente. */
   expected_shipping_cost: number;
+  /** Subtotal que vio el cliente; la API lo compara con los precios vigentes. */
+  expected_subtotal: number;
   accepts_data_policy: boolean;
   /** Versión de la política que vio el cliente. */
   data_policy_version: string;

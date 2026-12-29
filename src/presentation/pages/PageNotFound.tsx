@@ -1,6 +1,8 @@
 import { useLocation } from "react-router-dom";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 export default function PageNotFound() {
+  usePageMeta("Página no encontrada");
   const location = useLocation();
   const pageName = location.pathname.substring(1);
 

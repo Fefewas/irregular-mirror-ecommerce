@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { categoryGateway } from "./categories";
 import { ApiError } from "./client";
+import { fakeToken } from "../../test/fakeToken";
+import { clearAdminToken, setAdminToken } from "../storage/session";
 import { productGateway } from "./products";
 
 function stubFetch(response: Response) {
@@ -18,6 +20,25 @@ describe("servicios del catálogo", () => {
     expect(fetchMock.mock.calls[0][0]).toBe(
       "http://api.test/api/products?shape=cl%C3%A1sico&featured=false",
     );
+  });
+
+  it("envía la sesión solo al listar también los inactivos", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      Response.json({ success: true, data: [] }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    setAdminToken(fakeToken(3600));
+    try {
+      await productGateway.list();
+      await productGateway.list({ active: true });
+    } finally {
+      clearAdminToken();
+    }
+
+    const sent = fetchMock.mock.calls.map(([, init]) =>
+      (init?.headers as Headers).has("Authorization"),
+    );
+    expect(sent).toEqual([true, false]);
   });
 
   it("propaga el mensaje y el estado de un error de la API", async () => {

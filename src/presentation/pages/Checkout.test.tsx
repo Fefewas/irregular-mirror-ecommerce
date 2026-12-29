@@ -25,14 +25,20 @@ const product = {
 } as Partial<Product> as Product;
 
 let rates: { department: string; cost: number | null }[];
+let catalog: Product[];
 
-/** Las tarifas se leen en cada consulta; `order` responde al crear el pedido. */
-function stubApi(order?: () => Response) {
-  const fetchMock = vi.fn<typeof fetch>(async (input) =>
-    String(input).endsWith("/shipping-rates") || !order
+/** Las tarifas y el catálogo se leen en cada consulta; `order` responde al crear el pedido. */
+function stubApi(order?: () => Response, { catalogFails = false } = {}) {
+  const fetchMock = vi.fn<typeof fetch>(async (input) => {
+    if (String(input).includes("/products")) {
+      return catalogFails
+        ? Response.json({}, { status: 500 })
+        : Response.json({ success: true, data: catalog });
+    }
+    return String(input).endsWith("/shipping-rates") || !order
       ? Response.json({ success: true, data: rates })
-      : order(),
-  );
+      : order();
+  });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -56,8 +62,11 @@ async function chooseDepartment(name: string) {
   await user.click(await screen.findByRole("option", { name }));
 }
 
-async function fillAndSubmit(order: () => Response) {
-  const fetchMock = stubApi(order);
+async function fillAndSubmit(
+  order: () => Response,
+  options?: { catalogFails: boolean },
+) {
+  const fetchMock = stubApi(order, options);
   const openPayment = vi
     .spyOn(wompiCheckoutPage, "open")
     .mockImplementation(() => {});
@@ -76,6 +85,7 @@ async function fillAndSubmit(order: () => Response) {
 }
 
 beforeEach(() => {
+  catalog = [product];
   rates = [
     { department: "Antioquia", cost: 25000 },
     { department: "Caldas", cost: 0 },
@@ -149,6 +159,7 @@ describe("Checkout", () => {
     expect(body).toMatchObject({
       shipping_department: "Antioquia",
       expected_shipping_cost: 25000,
+      expected_subtotal: 200000,
       accepts_data_policy: true,
       data_policy_version: store.dataPolicyDate,
     });
@@ -269,5 +280,71 @@ describe("Checkout", () => {
     });
     expect((await screen.findByRole("alert")).textContent).toMatch(/cambió/);
     expect(await screen.findByText(/240\.000/)).toBeTruthy();
+  });
+
+  it("si un precio cambió muestra el nuevo total y lo envía al reintentar", async () => {
+    const { fetchMock, openPayment } = await fillAndSubmit(() => {
+      catalog = [{ ...product, price: 120000 }];
+      return Response.json(
+        { error: { message: "El precio de tu pedido cambió." } },
+        { status: 409 },
+      );
+    });
+    expect((await screen.findByRole("alert")).textContent).toMatch(/precio/);
+    expect(await screen.findByText(/265\.000/)).toBeTruthy();
+    expect(openPayment).not.toHaveBeenCalled();
+
+    await userEvent.click(payButton());
+    const posts = () =>
+      fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+    await vi.waitFor(() => expect(posts()).toHaveLength(2));
+    expect(JSON.parse(String(posts()[1][1]?.body)).expected_subtotal).toBe(240000);
+  });
+
+  it("avisa que cambió el precio aunque el pago fallara por otra causa", async () => {
+    await fillAndSubmit(() => {
+      catalog = [{ ...product, price: 120000 }];
+      return Response.json(
+        { error: { message: "Error interno del servidor" } },
+        { status: 500 },
+      );
+    });
+    expect(await screen.findByText(/Actualizamos los precios/)).toBeTruthy();
+    expect(screen.getByText(/265\.000/)).toBeTruthy();
+  });
+
+  it("no habla de precios si el pago falló y ninguno cambió", async () => {
+    const { fetchMock } = await fillAndSubmit(() =>
+      Response.json({ error: { message: "Error interno" } }, { status: 500 }),
+    );
+    await screen.findByRole("alert");
+    await vi.waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([url]) => String(url).includes("/products")),
+      ).toBe(true),
+    );
+    expect(screen.queryByText(/los precios/)).toBeNull();
+  });
+
+  it("si no puede actualizar los precios lo dice y permite reintentar", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fetchMock } = await fillAndSubmit(
+      () =>
+        Response.json(
+          { error: { message: "El precio de tu pedido cambió." } },
+          { status: 409 },
+        ),
+      { catalogFails: true },
+    );
+    const retry = await screen.findByRole("button", { name: "Actualizar precios" });
+    expect(screen.getByText(/podría no estar al día/)).toBeTruthy();
+
+    fetchMock.mockImplementation(async () =>
+      Response.json({ success: true, data: [{ ...product, price: 120000 }] }),
+    );
+    await userEvent.click(retry);
+    expect(await screen.findByText(/265\.000/)).toBeTruthy();
+    expect(screen.getByText(/Actualizamos los precios/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Actualizar precios" })).toBeNull();
   });
 });

@@ -3,11 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle, Clock, Loader2, XCircle } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useServices } from "../services";
 
 const POLL_MS = 4000;
 
 export default function PaymentResult() {
+  usePageMeta("Resultado del pago");
   const { payments, cart } = useServices();
   const [params] = useSearchParams();
   const id = params.get("id");

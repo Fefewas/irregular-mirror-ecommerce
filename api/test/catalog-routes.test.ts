@@ -71,23 +71,70 @@ test("GET /api/products validates and converts filter query values", async () =>
   try {
     await withServer(async (baseUrl) => {
       const response = await fetch(
-        `${baseUrl}/api/products?featured=true&sort=price_desc`,
+        `${baseUrl}/api/products?active=true&featured=true&sort=price_desc`,
       );
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { success: true, data: [] });
       assert.deepEqual({ ...receivedFilters }, {
+        active: true,
         featured: true,
         sort: "price_desc",
       });
 
       const invalidResponse = await fetch(
-        `${baseUrl}/api/products?sort=unknown`,
+        `${baseUrl}/api/products?active=true&sort=unknown`,
       );
       assert.equal(invalidResponse.status, 400);
       assert.equal((await invalidResponse.json()).success, false);
     });
   } finally {
     productService.getAll = originalGetAll;
+  }
+});
+
+test("inactive products are only visible to an administrator", async () => {
+  const originalFindWithFilters = productRepository.findWithFilters;
+  const originalFindBySlug = productRepository.findBySlug;
+  const inactive = { id: "p1", name: "Sin publicar", is_active: false };
+  productRepository.findWithFilters = async ({ active } = {}) =>
+    (active ? [] : [inactive]) as unknown as Awaited<
+      ReturnType<typeof originalFindWithFilters>
+    >;
+  productRepository.findBySlug = async () =>
+    inactive as unknown as Awaited<ReturnType<typeof originalFindBySlug>>;
+  const token = jwt.sign(
+    { sub: "test-admin", username: "test-admin", role: "admin" },
+    process.env.JWT_SECRET,
+  );
+
+  try {
+    await withServer(async (baseUrl) => {
+      for (const query of [
+        "",
+        "?active=false",
+        "?featured=true",
+        "?active=true&active=false",
+      ]) {
+        const response = await fetch(`${baseUrl}/api/products${query}`);
+        assert.equal(response.status, 401, query);
+        assert.equal((await response.text()).includes("Sin publicar"), false);
+      }
+
+      const store = await fetch(`${baseUrl}/api/products?active=true`);
+      assert.deepEqual((await store.json()).data, []);
+
+      const slug = await fetch(`${baseUrl}/api/products/sin-publicar`);
+      assert.equal(slug.status, 404);
+
+      const admin = await fetch(`${baseUrl}/api/products`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      assert.equal(admin.status, 200);
+      assert.deepEqual((await admin.json()).data, [inactive]);
+    });
+  } finally {
+    productRepository.findWithFilters = originalFindWithFilters;
+    productRepository.findBySlug = originalFindBySlug;
   }
 });
 

@@ -19,14 +19,19 @@ import { cartTotal } from "../../domain/cart";
 import { DATA_POLICY_PATH, visiblePolicies } from "../content/policies";
 import { store } from "../content/store";
 import { useShippingRates } from "../hooks/useShippingRates";
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useServices } from "../services";
 
 export default function Checkout() {
-  const { cart, placeOrder } = useServices();
+  usePageMeta("Finalizar compra");
+  const { cart, placeOrder, refreshCartPrices } = useServices();
   const [items, setItems] = useState(() => cart.items());
   const [submitting, setSubmitting] = useState(false);
   const [acceptsPolicy, setAcceptsPolicy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [prices, setPrices] = useState<"idle" | "loading" | "changed" | "failed">(
+    "idle",
+  );
 
   const [form, setForm] = useState({
     customer_name: "",
@@ -89,6 +94,16 @@ export default function Checkout() {
     }));
   };
 
+  const reloadPrices = async () => {
+    setPrices("loading");
+    try {
+      setPrices((await refreshCartPrices()) ? "changed" : "idle");
+    } catch (refreshError) {
+      console.error("No se actualizaron los precios:", refreshError);
+      setPrices("failed");
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -98,12 +113,14 @@ export default function Checkout() {
 
     setSubmitting(true);
     setError(null);
+    setPrices("idle");
 
     try {
       // Si todo va bien, el navegador sale hacia Wompi: el botón sigue ocupado.
       await placeOrder({
         ...form,
         expected_shipping_cost: shippingCost,
+        expected_subtotal: subtotal,
         accepts_data_policy: acceptsPolicy,
         data_policy_version: store.dataPolicyDate,
       });
@@ -115,9 +132,10 @@ export default function Checkout() {
         ),
       );
       setSubmitting(false);
-      // Por si la tarifa cambió. No se espera: sin conexión quedaría en pausa,
-      // y la API rechaza de todos modos un costo desactualizado.
+      // Por si la tarifa o un precio cambió. No se espera: sin conexión quedaría en pausa,
+      // y la API rechaza de todos modos un valor desactualizado.
       reloadRates();
+      void reloadPrices();
     }
   };
 
@@ -319,6 +337,22 @@ export default function Checkout() {
                     <span>{shippingReady ? "Total" : "Total sin envío"}</span>
                     <span>{formatCOP(subtotal + (shippingCost ?? 0))}</span>
                   </div>
+                  <p role="status" className="text-sm font-body empty:hidden">
+                    {prices === "changed" &&
+                      "Actualizamos los precios de tu carrito. Revisa el nuevo total."}
+                    {prices === "failed" &&
+                      "No pudimos actualizar los precios. Este total podría no estar al día."}
+                  </p>
+                  {prices === "failed" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full rounded-full"
+                      onClick={() => void reloadPrices()}
+                    >
+                      Actualizar precios
+                    </Button>
+                  )}
                   <p className="text-xs text-muted-foreground font-body">
                     Entrega en {store.deliveryTime} desde el pago aprobado.
                   </p>

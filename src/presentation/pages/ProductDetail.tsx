@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams, Link, useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
@@ -26,6 +26,8 @@ import type { StoreOutletContext } from "../storeContext";
 
 import { visiblePolicies } from "../content/policies";
 import { store } from "../content/store";
+import { usePageMeta } from "../hooks/usePageMeta";
+import { PRODUCTS_STALE_MS } from "../lib/queryCache";
 import { useServices } from "../services";
 
 export default function ProductDetail() {
@@ -37,25 +39,41 @@ export default function ProductDetail() {
   const [selectedImage, setSelectedImage] = useState(0);
 
   const {
-    data: products = [],
-    isLoading,
-    error,
+    data: product,
+    isPending,
+    isLoadingError,
+    fetchStatus,
   } = useQuery({
-    queryKey: ["products", { active: true }],
-    queryFn: () => services.products.list({ active: true }),
+    queryKey: ["products", "slug", slug],
+    queryFn: () => services.products.findBySlug(slug ?? ""),
+    // «No encontrado» no se guarda: el producto pudo publicarse hace un momento.
+    staleTime: (query) => (query.state.data ? PRODUCTS_STALE_MS : 0),
   });
-
-  const product = useMemo(() => {
-    return products.find((p) => p.slug === slug);
-  }, [products, slug]);
+  // Sin conexión, React Query deja la consulta en pausa hasta que vuelva.
+  const offline = isPending && fetchStatus === "paused";
 
   const productName = product?.name ?? null;
+  let pageTitle = productName;
+  if (isLoadingError) pageTitle = "Error al cargar el producto";
+  else if (!isPending && !product) pageTitle = "Producto no encontrado";
+  usePageMeta(pageTitle, product?.short_description);
   useEffect(() => {
     setViewedProduct(productName);
     return () => setViewedProduct(null);
   }, [productName, setViewedProduct]);
 
-  if (isLoading) {
+  if (offline) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 pt-20 px-4 text-center">
+        <h2 className="font-display text-3xl text-primary">Sin conexión</h2>
+        <p role="status" className="font-body text-muted-foreground">
+          El producto se cargará cuando vuelva internet.
+        </p>
+      </div>
+    );
+  }
+
+  if (isPending) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-accent" />
@@ -63,7 +81,7 @@ export default function ProductDetail() {
     );
   }
 
-  if (error) {
+  if (isLoadingError) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 pt-20">
         <h2 className="font-display text-3xl text-primary">

@@ -1,6 +1,7 @@
 import { useParams } from "react-router-dom";
 import { visiblePolicies } from "../content/policies";
 import { formatCOP } from "../lib/formatCurrency";
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useShippingRates } from "../hooks/useShippingRates";
 import PageNotFound from "./PageNotFound";
 
@@ -48,6 +49,7 @@ function ShippingRates() {
 export default function Policy() {
   const { slug } = useParams();
   const policy = visiblePolicies().find((item) => item.slug === slug);
+  usePageMeta(policy?.title ?? "Página no encontrada");
   if (!policy) return <PageNotFound />;
 
   return (

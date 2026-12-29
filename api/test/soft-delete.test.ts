@@ -55,7 +55,7 @@ test("product and category listings exclude soft-deleted rows", async () => {
 test("a soft-deleted product is not returned by slug", async () => {
   const originalFindBySlug = productRepository.findBySlug;
   productRepository.findBySlug = async () =>
-    ({ id: "p1", is_deleted: true }) as Awaited<
+    ({ id: "p1", is_active: true, is_deleted: true }) as Awaited<
       ReturnType<typeof originalFindBySlug>
     >;
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import PageBoundary from '../PageBoundary';
 import Navbar from './NavBar';
 import Footer from './Footer';
 import CartDrawer from './CartDrawer';
@@ -15,14 +16,16 @@ export default function StoreLayout() {
     <div className="min-h-screen flex flex-col bg-background">
       <Navbar onCartOpen={() => setCartOpen(true)} />
       <main className="flex-1">
-        <Outlet
-          context={
-            {
-              openCart: () => setCartOpen(true),
-              setViewedProduct,
-            } satisfies StoreOutletContext
-          }
-        />
+        <PageBoundary>
+          <Outlet
+            context={
+              {
+                openCart: () => setCartOpen(true),
+                setViewedProduct,
+              } satisfies StoreOutletContext
+            }
+          />
+        </PageBoundary>
       </main>
       <Footer />
       {/* En el checkout taparía el botón de pago; el pie conserva el enlace. */}

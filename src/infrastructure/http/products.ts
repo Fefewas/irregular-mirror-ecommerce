@@ -5,7 +5,7 @@ import type {
   ProductInput,
 } from "../../domain/catalog";
 import type { ApiResponse } from "./apiResponse";
-import { apiFetch } from "./client";
+import { ApiError, apiFetch } from "./client";
 
 export const productGateway: ProductGateway = {
   list(params = {}) {
@@ -33,7 +33,20 @@ export const productGateway: ProductGateway = {
 
     return apiFetch<ApiResponse<CatalogProduct[]>>(
       `/products${query ? `?${query}` : ""}`,
+      { auth: params.active !== true },
     ).then((response) => response.data);
+  },
+
+  async findBySlug(slug: string) {
+    try {
+      const response = await apiFetch<ApiResponse<CatalogProduct>>(
+        `/products/${encodeURIComponent(slug)}`,
+      );
+      return response.data;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
   },
 
   create(data: ProductInput) {

@@ -1,7 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { setAdminToken } from "../infrastructure/storage/session";
 import { fakeToken } from "../test/fakeToken";
@@ -52,6 +56,26 @@ const order: Order = {
   created_at: "2026-12-01T00:00:00.000Z",
 };
 
+// Las rutas son diferidas: se compilan antes, para que esa espera no cuente
+// en el tiempo de la primera prueba que visita cada página.
+beforeAll(async () => {
+  const pages = import.meta.glob([
+    "../presentation/pages/**/*.tsx",
+    "!**/*.test.tsx",
+  ]);
+  await Promise.all(Object.values(pages).map((load) => load()));
+}, 30_000);
+
+function productResponse(slug: string) {
+  if (slug === product.slug) {
+    return Response.json({ success: true, data: product });
+  }
+  return Response.json(
+    { success: false, error: { message: "Producto no encontrado." } },
+    { status: slug === "falla" ? 500 : 404 },
+  );
+}
+
 beforeEach(() => {
   vi.stubGlobal(
     "IntersectionObserver",
@@ -64,8 +88,10 @@ beforeEach(() => {
   vi.stubGlobal("scrollTo", () => {});
   vi.stubGlobal(
     "fetch",
-    vi.fn<typeof fetch>(async (input) => {
+    vi.fn<typeof fetch>(async (input, init) => {
       const url = String(input);
+      const slug = url.match(/\/products\/([^/?]+)$/)?.[1];
+      if (slug && !init?.method) return productResponse(slug);
       const data = url.includes("/orders")
         ? [order]
         : url.includes("/categories")
@@ -83,10 +109,12 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function open(path: string) {
+function open(path: string, queries: { retry?: boolean } = {}) {
   window.history.pushState({}, "", path);
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries } })}
+    >
       <App />
     </QueryClientProvider>,
   );
@@ -154,7 +182,75 @@ describe("sesión de administrador", () => {
   });
 });
 
+describe("título de la pestaña", () => {
+  it.each([
+    ["/catalogo", "Catálogo | Irregular Mirror"],
+    ["/producto/espejo-ola", "Espejo Ola | Irregular Mirror"],
+    ["/producto/no-existe", "Producto no encontrado | Irregular Mirror"],
+    ["/politicas/envios", /[Ee]nv.* \| Irregular Mirror/],
+    ["/politicas/no-existe", "Página no encontrada | Irregular Mirror"],
+  ])("en %s", async (path, title) => {
+    open(path);
+    await vi.waitFor(() => expect(document.title).toMatch(title));
+  });
+});
+
+describe("detalle de producto", () => {
+  it("distingue una falla de la API de un producto inexistente", async () => {
+    open("/producto/falla", { retry: false });
+    expect(await screen.findByText("Error al cargar el producto")).toBeTruthy();
+    expect(document.title).toBe("Error al cargar el producto | Irregular Mirror");
+  });
+
+  it("sin conexión no lo da por inexistente, y se recupera", async () => {
+    onlineManager.setOnline(false);
+    try {
+      open("/producto/espejo-ola");
+      expect(await screen.findByText("Sin conexión")).toBeTruthy();
+      expect(screen.queryByText("Producto no encontrado")).toBeNull();
+      expect(document.title).not.toContain("no encontrado");
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    expect(await screen.findByText("Agregar al Carrito")).toBeTruthy();
+  });
+
+  it("muestra un producto publicado después de abrir otro", async () => {
+    open("/producto/espejo-ola");
+    await screen.findByText("Agregar al Carrito");
+    const nuevo = { ...product, id: "p2", name: "Espejo Nuevo", slug: "nuevo" };
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      const data = url.includes("/categories")
+        ? []
+        : url.endsWith("/products/nuevo")
+          ? nuevo
+          : [nuevo];
+      return Response.json({ success: true, data });
+    });
+    await userEvent.click(screen.getAllByRole("link", { name: /^Catálogo$/ })[0]);
+    await userEvent.click(await screen.findByText("Espejo Nuevo"));
+
+    expect(await screen.findByText("Agregar al Carrito")).toBeTruthy();
+    expect(document.title).toBe("Espejo Nuevo | Irregular Mirror");
+  });
+});
+
 describe("consultas de la tienda", () => {
+  it("reutiliza el catálogo al volver a visitarlo", async () => {
+    const catalogRequests = () =>
+      vi.mocked(fetch).mock.calls.filter(([input]) =>
+        String(input).includes("sort=newest"),
+      ).length;
+    open("/catalogo");
+    await userEvent.click(await screen.findByText("Espejo Ola"));
+    await screen.findByText("Agregar al Carrito");
+    await userEvent.click(screen.getAllByRole("link", { name: /^Catálogo$/ })[0]);
+    await screen.findByText("Espejo Ola");
+
+    expect(catalogRequests()).toBe(1);
+  });
+
   it.each(["/", "/catalogo"])("%s pide solo productos activos", async (path) => {
     open(path);
     await screen.findAllByText("Espejo Ola");
