@@ -8,12 +8,16 @@ import { sendError } from "./errorResponse";
 import errorHandler = require("./middlewares/errorHandler");
 import { createRouter, type HttpDependencies } from "./routes";
 
-export function createApp(deps: HttpDependencies, trustProxy = 0) {
+export function createApp(
+  deps: HttpDependencies,
+  allowedOrigins: string[],
+  trustProxy = 0,
+) {
   const app = express();
   app.set("trust proxy", trustProxy);
 
   app.use(helmet());
-  app.use(cors());
+  app.use(cors({ origin: allowedOrigins }));
   app.use(compression());
   app.use(morgan("dev"));
 

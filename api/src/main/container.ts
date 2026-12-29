@@ -68,3 +68,4 @@ export const paymentWebhookService = new PaymentWebhookService(
 );
 
 export const trustProxy = env.trustProxy;
+export const allowedOrigins = env.allowedOrigins;

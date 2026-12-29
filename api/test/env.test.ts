@@ -109,3 +109,12 @@ test("environment config reads .env.local before .env", (t) => {
   assert.match(result.stdout, /https:\/\/local\.invalid/);
   assert.match(result.stdout, /test-only/);
 });
+
+test("environment config rejects a FRONTEND_URL that is not a full URL", () => {
+  for (const value of ["*", "mitienda.com", "https://ok.test,localhost:5173"]) {
+    const result = loadEnvironment({ FRONTEND_URL: value });
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /FRONTEND_URL debe contener/);
+  }
+});

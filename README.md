@@ -48,7 +48,12 @@ El login admite 5 intentos fallidos cada 15 minutos por IP, y la consulta de pag
 
 Si la API queda detrás de un proxy o balanceador, define `TRUST_PROXY` con el número de saltos (normalmente `1`). Sin eso, todos los clientes parecen la misma IP.
 
-**Pendiente para cuando haya dominio:** restringir CORS al origen del frontend; hoy acepta cualquiera.
+CORS solo acepta los orígenes de `FRONTEND_URL`, separados por comas (por defecto `http://localhost:5173`). CORS solo limita a los navegadores: no reemplaza la autenticación.
+
+### Despliegue
+
+- **Frontend (Cloudflare Pages):** `npm run build` toma `VITE_API_URL` de `.env.production`, que se sube a git y solo admite valores públicos. Una variable definida en Cloudflare Pages tiene prioridad. Cambiarla exige volver a compilar.
+- **API (Render):** define `FRONTEND_URL` con el dominio del frontend antes de desplegar; sin ella, el navegador bloquea las peticiones de la tienda. Las URLs de vista previa de Pages también se bloquean si no se agregan.
 
 ### Pagos Wompi y notificaciones
 

@@ -42,10 +42,30 @@ if (!Number.isInteger(trustProxy) || trustProxy < 0) {
   throw new Error("La variable de entorno TRUST_PROXY debe ser un entero.");
 }
 
+// Orígenes (separados por comas) desde los que el navegador puede usar la API.
+// Se normalizan porque el navegador envía el origen sin ruta ni barra final.
+function parseOrigins(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => {
+      const url = URL.canParse(item) ? new URL(item) : null;
+      if (!url || !/^https?:$/.test(url.protocol)) {
+        throw new Error(
+          "La variable de entorno FRONTEND_URL debe contener URLs completas, como https://mitienda.com.",
+        );
+      }
+      return url.origin;
+    });
+}
+
 const env = {
   port,
   trustProxy,
-  frontendUrl: process.env.FRONTEND_URL,
+  allowedOrigins: parseOrigins(
+    process.env.FRONTEND_URL?.trim() || "http://localhost:5173",
+  ),
   supabase: {
     url: requiredEnvironmentVariable("SUPABASE_URL"),
     publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY,
