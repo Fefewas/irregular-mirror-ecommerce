@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   ShoppingBag,
   LogOut,
+  Truck,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServices } from "../../services";
@@ -16,6 +17,7 @@ const navItems = [
   { label: "Productos", path: "/admin/productos", icon: Package },
   { label: "Categorías", path: "/admin/categorias", icon: FolderTree },
   { label: "Pedidos", path: "/admin/pedidos", icon: ShoppingBag },
+  { label: "Envíos", path: "/admin/envios", icon: Truck },
 ];
 
 export default function AdminLayout() {

@@ -6,6 +6,7 @@ import type {
   PaymentGateway,
   ProductGateway,
   SessionStore,
+  ShippingGateway,
 } from "./ports";
 import type { createSignIn } from "./signIn";
 
@@ -14,6 +15,7 @@ export type AppServices = {
   products: ProductGateway;
   categories: CategoryGateway;
   orders: OrderGateway;
+  shipping: ShippingGateway;
   payments: PaymentGateway;
   cart: Cart;
   session: SessionStore;

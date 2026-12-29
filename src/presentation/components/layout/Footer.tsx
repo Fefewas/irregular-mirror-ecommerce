@@ -1,5 +1,10 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { visiblePolicies } from "../../content/policies";
+import { SIC_URL, store, whatsAppUrl } from "../../content/store";
+
+const linkClass =
+  "text-sm text-primary-foreground/70 hover:text-primary-foreground transition-colors";
 
 export default function Footer() {
   return (
@@ -17,7 +22,7 @@ export default function Footer() {
       </div>
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12">
           <div>
             <h3 className="font-display text-2xl font-semibold mb-4">
               Irregular mirror
@@ -38,7 +43,7 @@ export default function Footer() {
               <li>
                 <Link
                   to="/"
-                  className="text-sm text-primary-foreground/50 hover:text-primary-foreground transition-colors"
+                  className={linkClass}
                 >
                   Inicio
                 </Link>
@@ -47,7 +52,7 @@ export default function Footer() {
               <li>
                 <Link
                   to="/catalogo"
-                  className="text-sm text-primary-foreground/50 hover:text-primary-foreground transition-colors"
+                  className={linkClass}
                 >
                   Catálogo
                 </Link>
@@ -56,7 +61,7 @@ export default function Footer() {
               <li>
                 <Link
                   to="/nosotros"
-                  className="text-sm text-primary-foreground/50 hover:text-primary-foreground transition-colors"
+                  className={linkClass}
                 >
                   Nosotros
                 </Link>
@@ -66,13 +71,54 @@ export default function Footer() {
 
           <div>
             <h4 className="font-body text-sm font-semibold uppercase tracking-wider mb-4 text-primary-foreground/80">
+              Ayuda
+            </h4>
+
+            <ul className="space-y-2.5">
+              {visiblePolicies().map((policy) => (
+                <li key={policy.slug}>
+                  <Link to={`/politicas/${policy.slug}`} className={linkClass}>
+                    {policy.title}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <a
+                  href={SIC_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={linkClass}
+                >
+                  Superintendencia de Industria y Comercio
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 className="font-body text-sm font-semibold uppercase tracking-wider mb-4 text-primary-foreground/80">
               Contacto
             </h4>
 
-            <ul className="space-y-2.5 text-sm text-primary-foreground/50">
+            <ul className="space-y-2.5 text-sm text-primary-foreground/70">
               <li>Colombia</li>
-              <li>info@irregularmirror.com</li>
-              <li>Envíos a todo el país</li>
+              <li>
+                <a href={`mailto:${store.email}`} className={linkClass}>
+                  {store.email}
+                </a>
+              </li>
+              {store.whatsapp && (
+                <li>
+                  <a
+                    href={whatsAppUrl(store.whatsapp)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={linkClass}
+                  >
+                    WhatsApp
+                  </a>
+                </li>
+              )}
             </ul>
           </div>
         </div>

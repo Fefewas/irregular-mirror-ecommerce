@@ -34,6 +34,8 @@ export type Order = {
   subtotal: number;
   shipping_cost: number;
   total: number;
+  /** Los pedidos anteriores al cobro de envío no lo tienen. */
+  data_policy_accepted_at?: string | null;
   created_at: string;
 };
 
@@ -43,8 +45,13 @@ export type CreateOrderInput = {
   customer_phone: string;
   shipping_address: string;
   shipping_city: string;
-  shipping_department?: string;
+  shipping_department: string;
   shipping_notes?: string;
+  /** Costo de envío que vio el cliente; la API lo compara con el vigente. */
+  expected_shipping_cost: number;
+  accepts_data_policy: boolean;
+  /** Versión de la política que vio el cliente. */
+  data_policy_version: string;
   items: { product_id: string; quantity: number }[];
 };
 

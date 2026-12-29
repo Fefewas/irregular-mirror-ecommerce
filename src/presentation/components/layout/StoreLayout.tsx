@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Navbar from './NavBar';
 import Footer from './Footer';
 import CartDrawer from './CartDrawer';
+import WhatsAppButton from './WhatsAppButton';
 import type { StoreOutletContext } from '../../storeContext';
 
 export default function StoreLayout() {
   const [cartOpen, setCartOpen] = useState(false);
+  const [viewedProduct, setViewedProduct] = useState<string | null>(null);
+  const { pathname } = useLocation();
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -14,11 +17,18 @@ export default function StoreLayout() {
       <main className="flex-1">
         <Outlet
           context={
-            { openCart: () => setCartOpen(true) } satisfies StoreOutletContext
+            {
+              openCart: () => setCartOpen(true),
+              setViewedProduct,
+            } satisfies StoreOutletContext
           }
         />
       </main>
       <Footer />
+      {/* En el checkout taparía el botón de pago; el pie conserva el enlace. */}
+      {pathname !== '/checkout' && (
+        <WhatsAppButton productName={viewedProduct} />
+      )}
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
     </div>
   );

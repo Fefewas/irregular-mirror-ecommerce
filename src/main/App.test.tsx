@@ -30,6 +30,8 @@ const product: CatalogProduct = {
   created_at: "2026-12-01T00:00:00.000Z",
 };
 
+const rate = { department: "Antioquia", cost: null, updated_at: "" };
+
 const order: Order = {
   id: "o1",
   order_number: "IM-1",
@@ -68,7 +70,9 @@ beforeEach(() => {
         ? [order]
         : url.includes("/categories")
           ? []
-          : [product];
+          : url.includes("/shipping-rates")
+            ? [rate]
+            : [product];
       return Response.json({ success: true, data });
     }),
   );
@@ -94,8 +98,10 @@ describe("rutas de la aplicación", () => {
     ["/catalogo", "Espejo Ola"],
     ["/producto/espejo-ola", "Agregar al Carrito"],
     ["/nosotros", "Nuestra Historia"],
+    ["/politicas/envios", "Todavía no hay destinos"],
+    ["/politicas/no-existe", "Página no encontrada"],
     ["/checkout", "Tu carrito está vacío"],
-    ["/no-existe", "Page Not Found"],
+    ["/no-existe", "Página no encontrada"],
     ["/admin", "Iniciar sesión|Welcome back"],
   ])("renderiza %s", async (path, text) => {
     open(path);
@@ -107,6 +113,7 @@ describe("rutas de la aplicación", () => {
     ["/admin/productos", "Espejo Ola"],
     ["/admin/categorias", "No hay categorías. Crea la primera."],
     ["/admin/pedidos", "IM-1"],
+    ["/admin/envios", "Antioquia"],
   ])("renderiza %s con sesión de administrador", async (path, text) => {
     setAdminToken(fakeToken(3600));
     open(path);
@@ -236,6 +243,29 @@ describe("mutaciones administrativas", () => {
       url: "http://api.test/api/products/p1",
       method: "PATCH",
       body: { is_deleted: true },
+    });
+  });
+
+  it("guarda la tarifa de un departamento y rechaza valores dudosos", async () => {
+    open("/admin/envios");
+    const user = userEvent.setup();
+    const input = await screen.findByLabelText("Antioquia");
+    const save = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Guardar tarifa de Antioquia",
+    });
+    await user.type(input, "25,5");
+    expect(screen.getByText(/sin decimales/)).toBeTruthy();
+    expect(save.disabled).toBe(true);
+
+    await user.clear(input);
+    await user.type(input, "25.000");
+    await user.click(save);
+    expect(await screen.findByText("Tarifa de Antioquia guardada.")).toBeTruthy();
+    expect(lastMutation()).toMatchObject({
+      url: "http://api.test/api/shipping-rates/Antioquia",
+      method: "PUT",
+      body: { cost: 25000 },
+      authorization: expect.stringMatching(/^Bearer /),
     });
   });
 

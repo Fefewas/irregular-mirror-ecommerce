@@ -126,6 +126,9 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                   {formatCOP(total)}
                 </span>
               </div>
+              <p className="text-sm text-muted-foreground font-body">
+                El envío se calcula al finalizar la compra.
+              </p>
               <Button
                 className="w-full h-12 bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold"
                 onClick={onClose}

@@ -5,6 +5,7 @@ import type {
   ProductRow,
 } from "../../domain/catalog";
 import type { OrderInsert, OrderRow, OrderUpdate } from "../../domain/order";
+import type { ShippingRateRow } from "../../domain/shipping";
 import type { PaymentEmailOutboxRow } from "../../domain/paymentEmailOutbox";
 
 export interface Database {
@@ -34,6 +35,12 @@ export interface Database {
         Row: OrderRow;
         Insert: OrderInsert;
         Update: OrderUpdate;
+        Relationships: [];
+      };
+      shipping_rates: {
+        Row: ShippingRateRow;
+        Insert: Pick<ShippingRateRow, "department"> & Partial<ShippingRateRow>;
+        Update: Partial<ShippingRateRow>;
         Relationships: [];
       };
       payment_email_outbox: {

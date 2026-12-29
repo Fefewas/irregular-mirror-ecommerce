@@ -1,5 +1,11 @@
 import type { ProductWithCategory } from "./catalog";
-import { DomainError } from "./errors";
+import { conflict, DomainError } from "./errors";
+
+/**
+ * Versión de la política de datos que acepta el cliente. Debe coincidir con
+ * `dataPolicyDate` en src/presentation/content/store.ts del frontend.
+ */
+export const DATA_POLICY_VERSION = "2026-12-30";
 
 export type OrderStatus =
   | "pendiente"
@@ -19,8 +25,13 @@ export type CreateOrderInput = {
   customer_phone: string;
   shipping_address: string;
   shipping_city: string;
-  shipping_department?: string;
+  shipping_department: string;
   shipping_notes?: string;
+  /** Costo de envío que vio el cliente: solo se compara, nunca se cobra. */
+  expected_shipping_cost: number;
+  accepts_data_policy: true;
+  /** Versión de la política que vio el cliente. */
+  data_policy_version: string;
   items: OrderLineItemInput[];
 };
 
@@ -51,6 +62,8 @@ export type OrderRow = {
   total: number;
   created_at: string;
   stock_shortage?: boolean;
+  data_policy_accepted_at?: string | null;
+  data_policy_version?: string | null;
 };
 
 export type OrderInsert = {
@@ -71,6 +84,8 @@ export type OrderInsert = {
   shipping_cost: number;
   total: number;
   created_at?: string;
+  data_policy_accepted_at?: string | null;
+  data_policy_version?: string | null;
 };
 
 export type OrderUpdate = Partial<Omit<OrderInsert, "id" | "order_number">>;
@@ -101,6 +116,16 @@ function productNotFound(): DomainError {
     "PRODUCT_NOT_FOUND",
     "Uno de los productos del pedido ya no existe.",
   );
+}
+
+/** La autorización solo vale para el texto que el cliente tuvo a la vista. */
+export function assertCurrentDataPolicy(version: string): void {
+  if (version !== DATA_POLICY_VERSION) {
+    throw conflict(
+      "DATA_POLICY_CHANGED",
+      "La política de datos cambió. Recarga la página y revísala antes de pagar.",
+    );
+  }
 }
 
 /** Suma las cantidades de líneas repetidas del mismo producto. */

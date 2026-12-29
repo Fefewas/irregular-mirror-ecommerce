@@ -1,7 +1,9 @@
 import type { ProductWithCategory } from "../domain/catalog";
 import { DomainError } from "../domain/errors";
 import {
+  assertCurrentDataPolicy,
   assertOrderable,
+  DATA_POLICY_VERSION,
   formatOrderNumber,
   priceOrderLines,
   quantitiesByProduct,
@@ -11,9 +13,11 @@ import {
   type OrderRow,
   type OrderStatus,
 } from "../domain/order";
+import { resolveShippingCost } from "../domain/shipping";
 import type {
   OrderRepository,
   ProductRepository,
+  ShippingRateRepository,
 } from "./ports/repositories";
 import type { CheckoutProvider } from "./ports/services";
 
@@ -25,6 +29,7 @@ export class OrderService {
   constructor(
     private readonly orders: OrderRepository,
     private readonly products: ProductRepository,
+    private readonly shippingRates: ShippingRateRepository,
     private readonly checkout: CheckoutProvider,
     private readonly randomSuffix: () => string,
   ) {}
@@ -48,6 +53,8 @@ export class OrderService {
       );
     }
 
+    assertCurrentDataPolicy(data.data_policy_version);
+
     const session = this.checkout.openSession();
     if (!session) {
       throw new DomainError(
@@ -62,9 +69,13 @@ export class OrderService {
     assertOrderable(quantities, productsById);
     const { lines, subtotal } = priceOrderLines(data.items, productsById);
 
-    const shippingCost = 0;
+    const shippingCost = resolveShippingCost(
+      await this.shippingRates.findByDepartment(data.shipping_department),
+      data.expected_shipping_cost,
+    );
     const total = subtotal + shippingCost;
-    const orderNumber = formatOrderNumber(new Date(), this.randomSuffix());
+    const now = new Date();
+    const orderNumber = formatOrderNumber(now, this.randomSuffix());
 
     let order: OrderRow;
     try {
@@ -77,12 +88,14 @@ export class OrderService {
         customer_phone: data.customer_phone,
         shipping_address: data.shipping_address,
         shipping_city: data.shipping_city,
-        shipping_department: data.shipping_department ?? null,
+        shipping_department: data.shipping_department,
         shipping_notes: data.shipping_notes ?? null,
         items: lines,
         subtotal,
         shipping_cost: shippingCost,
         total,
+        data_policy_accepted_at: now.toISOString(),
+        data_policy_version: DATA_POLICY_VERSION,
       });
     } catch (error) {
       throw new DomainError(

@@ -1,6 +1,7 @@
 import React from "react";
 import { Truck, Shield, Sparkles, Heart } from "lucide-react";
 import { motion } from "framer-motion";
+import { store } from "../../content/store";
 
 const props = [
   {
@@ -11,7 +12,7 @@ const props = [
   {
     icon: Truck,
     title: "Envío Nacional",
-    desc: "Entregamos a todo Colombia con empaque protector.",
+    desc: `Entrega en ${store.deliveryTime} con empaque protector.`,
   },
   {
     icon: Shield,

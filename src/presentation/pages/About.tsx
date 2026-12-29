@@ -51,31 +51,6 @@ export default function About() {
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="grid sm:grid-cols-3 gap-6"
-          >
-            {[
-              { number: "100+", label: "Espejos vendidos" },
-              { number: "32", label: "Departamentos" },
-              { number: "100%", label: "Hecho en Colombia" },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                className="text-center p-6 rounded-2xl bg-secondary/30"
-              >
-                <p className="font-display text-4xl font-bold text-accent">
-                  {stat.number}
-                </p>
-                <p className="font-body text-sm text-muted-foreground mt-1">
-                  {stat.label}
-                </p>
-              </div>
-            ))}
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
             className="text-center pt-8"
           >
             <Button

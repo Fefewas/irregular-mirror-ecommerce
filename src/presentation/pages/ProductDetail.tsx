@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { useParams, Link, useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
@@ -15,6 +15,8 @@ import {
   Weight,
   Layers,
   Loader2,
+  ShieldCheck,
+  Truck,
 } from "lucide-react";
 
 import { formatCOP } from "../lib/formatCurrency";
@@ -22,12 +24,14 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import type { StoreOutletContext } from "../storeContext";
 
+import { visiblePolicies } from "../content/policies";
+import { store } from "../content/store";
 import { useServices } from "../services";
 
 export default function ProductDetail() {
   const services = useServices();
   const { slug } = useParams();
-  const { openCart } = useOutletContext<StoreOutletContext>();
+  const { openCart, setViewedProduct } = useOutletContext<StoreOutletContext>();
 
   const [qty, setQty] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
@@ -44,6 +48,12 @@ export default function ProductDetail() {
   const product = useMemo(() => {
     return products.find((p) => p.slug === slug);
   }, [products, slug]);
+
+  const productName = product?.name ?? null;
+  useEffect(() => {
+    setViewedProduct(productName);
+    return () => setViewedProduct(null);
+  }, [productName, setViewedProduct]);
 
   if (isLoading) {
     return (
@@ -92,6 +102,10 @@ export default function ProductDetail() {
   }
 
   const images = Array.isArray(product.images) ? product.images : [];
+
+  const helpPolicies = visiblePolicies().filter((policy) =>
+    ["envios", "cambios-y-garantia"].includes(policy.slug),
+  );
 
   const handleAdd = () => {
     services.cart.add(product, qty);
@@ -287,6 +301,32 @@ export default function ProductDetail() {
                   ¡Disponible! {product.stock} unidades.
                 </p>
               ))}
+
+            <div className="rounded-2xl bg-secondary/50 p-5 space-y-3 text-sm font-body">
+              <p className="flex gap-3">
+                <Truck className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" />
+                Entrega en {store.deliveryTime}. El envío se calcula según tu
+                departamento, antes de pagar.
+              </p>
+              <p className="flex gap-3">
+                <ShieldCheck className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" />
+                Pago seguro con Wompi.
+              </p>
+              {helpPolicies.length > 0 && (
+                <ul className="flex flex-wrap gap-x-5 gap-y-2">
+                  {helpPolicies.map((policy) => (
+                    <li key={policy.slug}>
+                      <Link
+                        to={`/politicas/${policy.slug}`}
+                        className="text-accent underline underline-offset-4"
+                      >
+                        {policy.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </motion.div>
         </div>
       </div>

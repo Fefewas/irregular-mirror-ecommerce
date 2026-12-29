@@ -15,6 +15,7 @@ import ProductDetail from "../presentation/pages/ProductDetail";
 import About from "../presentation/pages/About";
 import Checkout from "../presentation/pages/Checkout";
 import PaymentResult from "../presentation/pages/PaymentResult";
+import Policy from "../presentation/pages/Policy";
 import PageNotFound from "../presentation/pages/PageNotFound";
 
 // Admin
@@ -23,6 +24,7 @@ import AdminDashboard from "../presentation/pages/admin/AdminDashboard";
 import AdminProducts from "../presentation/pages/admin/AdminProducts";
 import AdminCategories from "../presentation/pages/admin/AdminCategories";
 import AdminOrders from "../presentation/pages/admin/AdminOrders";
+import AdminShipping from "../presentation/pages/admin/AdminShipping";
 import AdminLayout from "../presentation/components/admin/AdminLayout";
 import AdminRoute from "../presentation/components/auth/AdminRoute";
 import { ServicesContext } from "../presentation/services";
@@ -44,6 +46,7 @@ function App() {
           <Route path="/pago/resultado" element={<PaymentResult />} />
           <Route path="/producto/:slug" element={<ProductDetail />} />
           <Route path="/nosotros" element={<About />} />
+          <Route path="/politicas/:slug" element={<Policy />} />
         </Route>
 
         {/* ADMIN LOGIN */}
@@ -65,6 +68,7 @@ function App() {
           <Route path="productos" element={<AdminProducts />} />
           <Route path="categorias" element={<AdminCategories />} />
           <Route path="pedidos" element={<AdminOrders />} />
+          <Route path="envios" element={<AdminShipping />} />
         </Route>
 
         {/* 404 */}

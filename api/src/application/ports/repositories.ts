@@ -11,6 +11,7 @@ import type {
   OrderRow,
   OrderStatus,
 } from "../../domain/order";
+import type { ShippingRateRow } from "../../domain/shipping";
 import type { PaymentEmailOutboxRow } from "../../domain/paymentEmailOutbox";
 
 export interface ProductRepository {
@@ -48,6 +49,16 @@ export interface OrderRepository {
     transactionId: string,
     paymentStatus: string,
   ): Promise<boolean>;
+}
+
+export interface ShippingRateRepository {
+  findAll(): Promise<ShippingRateRow[]>;
+  findByDepartment(department: string): Promise<ShippingRateRow | null>;
+  /** Devuelve null si el departamento no existe. */
+  updateCost(
+    department: string,
+    cost: number | null,
+  ): Promise<ShippingRateRow | null>;
 }
 
 export interface PaymentEmailOutboxRepository {

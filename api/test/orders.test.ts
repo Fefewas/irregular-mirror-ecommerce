@@ -1,5 +1,8 @@
 import assert = require("node:assert/strict");
+import { createHash } from "node:crypto";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 process.env.SUPABASE_URL = "https://example.invalid";
@@ -20,6 +23,9 @@ const productRepository: typeof import("../src/main/container").productRepositor
 const orderService: typeof import("../src/main/container").orderService =
   require("../dist/main/container").orderService;
 
+const { DATA_POLICY_VERSION }: typeof import("../src/domain/order") =
+  require("../dist/domain/order");
+
 const productId = "60d2a52b-8848-4a7f-bddd-7eb2bb99a124";
 const customerDetails = {
   customer_name: "Ana Pérez",
@@ -29,7 +35,19 @@ const customerDetails = {
   shipping_city: "Bogotá",
   shipping_department: "Bogotá D.C.",
   shipping_notes: "Entregar en recepción",
+  expected_shipping_cost: 25000,
+  accepts_data_policy: true,
+  data_policy_version: DATA_POLICY_VERSION,
 };
+
+const shippingRateRepository: typeof import("../src/main/container").shippingRateRepository =
+  require("../dist/main/container").shippingRateRepository;
+
+let shippingCost: number | null = 25000;
+shippingRateRepository.findByDepartment = async (department) =>
+  department === "Bogotá D.C."
+    ? { department, cost: shippingCost, updated_at: "2026-12-30T00:00:00Z" }
+    : null;
 
 async function withServer(callback: (baseUrl: string) => Promise<void>) {
   const server = app.listen(0);
@@ -112,10 +130,12 @@ test("order creation totals server-side product prices and Wompi amount", async 
       assert.equal(body.success, true);
       assert.deepEqual(queriedProductIds, [productId]);
       assert.equal(insertedOrder?.subtotal, 375000);
-      assert.equal(insertedOrder?.shipping_cost, 0);
-      assert.equal(insertedOrder?.total, 375000);
+      assert.equal(insertedOrder?.shipping_cost, 25000);
+      assert.equal(insertedOrder?.total, 400000);
+      assert.ok(insertedOrder?.data_policy_accepted_at);
+      assert.equal(insertedOrder?.data_policy_version, DATA_POLICY_VERSION);
       assert.equal(body.data.order.items[0].price, 125000);
-      assert.equal(body.data.wompi.amountInCents, 37500000);
+      assert.equal(body.data.wompi.amountInCents, 40000000);
       assert.equal(body.data.wompi.currency, "COP");
     });
   } finally {
@@ -326,4 +346,168 @@ test("admin can update order status with the status-only request contract", asyn
   } finally {
     orderService.updateStatus = originalUpdateStatus;
   }
+});
+
+test("order creation charges and signs the current shipping rate", async () => {
+  const originalFindByIds = productRepository.findByIds;
+  const originalCreate = orderRepository.create;
+  const inserted: Array<Parameters<typeof orderRepository.create>[0]> = [];
+  productRepository.findByIds = async () =>
+    [
+      {
+        id: productId,
+        name: "Espejo",
+        price: 100000,
+        stock: 5,
+        is_active: true,
+        images: [],
+      },
+    ] as unknown as Awaited<ReturnType<typeof originalFindByIds>>;
+  orderRepository.create = async (order) => {
+    inserted.push(order);
+    return { id: "order-1", ...order } as Awaited<
+      ReturnType<typeof originalCreate>
+    >;
+  };
+  const valid = {
+    ...customerDetails,
+    items: [{ product_id: productId, quantity: 1 }],
+  };
+
+  try {
+    await withServer(async (baseUrl) => {
+      const paid = await (await createOrderRequest(baseUrl, valid)).json();
+      assert.equal(
+        paid.data.wompi.integritySignature,
+        createHash("sha256")
+          .update(
+            `${paid.data.wompi.reference}12500000COP${process.env.WOMPI_INTEGRITY_KEY}`,
+          )
+          .digest("hex"),
+      );
+
+      shippingCost = 0;
+      const free = await createOrderRequest(baseUrl, {
+        ...valid,
+        expected_shipping_cost: 0,
+      });
+      assert.equal(free.status, 201);
+      assert.equal(inserted[1].total, 100000);
+
+      const expectConflict = async (code: string, body: object) => {
+        const response = await createOrderRequest(baseUrl, { ...valid, ...body });
+        assert.equal(response.status, 409);
+        assert.equal((await response.json()).error.code, code);
+      };
+      shippingCost = 30000;
+      await expectConflict("SHIPPING_COST_CHANGED", {});
+      shippingCost = null;
+      await expectConflict("SHIPPING_UNAVAILABLE", {});
+      await expectConflict("SHIPPING_UNAVAILABLE", {
+        shipping_department: "Narnia",
+      });
+
+      shippingCost = 25000;
+      await expectConflict("DATA_POLICY_CHANGED", {
+        data_policy_version: "2020-01-01",
+      });
+
+      for (const [field, value] of [
+        ["data_policy_version", undefined],
+        ["shipping_department", undefined],
+        ["shipping_department", ""],
+        ["expected_shipping_cost", undefined],
+        ["accepts_data_policy", undefined],
+        ["accepts_data_policy", false],
+      ] as const) {
+        const response = await createOrderRequest(baseUrl, {
+          ...valid,
+          [field]: value,
+        });
+        assert.equal(response.status, 400, `${field}=${value}`);
+        const { error } = await response.json();
+        assert.equal(error.details[0].field, field);
+      }
+      assert.equal(inserted.length, 2);
+    });
+  } finally {
+    shippingCost = 25000;
+    productRepository.findByIds = originalFindByIds;
+    orderRepository.create = originalCreate;
+  }
+});
+
+test("shipping rates are public to read and validated when an admin edits them", async () => {
+  const originalFindAll = shippingRateRepository.findAll;
+  const originalUpdate = shippingRateRepository.updateCost;
+  const rate = (department: string, cost: number | null) => ({
+    department,
+    cost,
+    updated_at: "2026-12-30T00:00:00Z",
+  });
+  const saved: Array<[string, number | null]> = [];
+  shippingRateRepository.findAll = async () => [
+    rate("Cundinamarca", 1),
+    rate("Córdoba", null),
+  ];
+  shippingRateRepository.updateCost = async (department, cost) => {
+    if (department !== "Bogotá D.C.") return null;
+    saved.push([department, cost]);
+    return rate(department, cost);
+  };
+
+  try {
+    await withServer(async (baseUrl) => {
+      const list = await fetch(`${baseUrl}/api/shipping-rates`);
+      assert.equal(list.status, 200);
+      assert.deepEqual(
+        (await list.json()).data.map((r: { department: string }) => r.department),
+        ["Córdoba", "Cundinamarca"],
+      );
+
+      const put = (department: string, body: object) =>
+        fetch(
+          `${baseUrl}/api/shipping-rates/${encodeURIComponent(department)}`,
+          {
+            method: "PUT",
+            headers: {
+              authorization: `Bearer ${adminToken()}`,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify(body),
+          },
+        );
+      assert.equal((await put("Bogotá D.C.", { cost: 18000 })).status, 200);
+      assert.equal((await put("Bogotá D.C.", { cost: null })).status, 200);
+      assert.equal((await put("Narnia", { cost: 1 })).status, 404);
+      for (const department of ["\0", " ", "Cauca\n", "<b>", "a".repeat(101)]) {
+        const response = await put(department, { cost: 1 });
+        assert.equal(response.status, 400, JSON.stringify(department));
+        const { error } = await response.json();
+        assert.equal(error.code, "VALIDATION_ERROR");
+        assert.equal(error.details[0].field, "department");
+      }
+      for (const body of [{}, { cost: -1 }, { cost: 10.5 }, { cost: "" }]) {
+        assert.equal((await put("Bogotá D.C.", body)).status, 400);
+      }
+      assert.deepEqual(saved, [
+        ["Bogotá D.C.", 18000],
+        ["Bogotá D.C.", null],
+      ]);
+    });
+  } finally {
+    shippingRateRepository.findAll = originalFindAll;
+    shippingRateRepository.updateCost = originalUpdate;
+  }
+});
+
+test("the store shows the same data policy version the API requires", () => {
+  const source = readFileSync(
+    join(__dirname, "../../src/presentation/content/store.ts"),
+    "utf8",
+  );
+  assert.equal(
+    source.match(/dataPolicyDate: "([^"]+)"/)?.[1],
+    DATA_POLICY_VERSION,
+  );
 });

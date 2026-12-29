@@ -15,49 +15,17 @@ import { formatCOP } from "../lib/formatCurrency";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import { errorMessage } from "../lib/errorMessage";
 
-const DEPARTMENTS = [
-  "Amazonas",
-  "Antioquia",
-  "Arauca",
-  "Atlántico",
-  "Bogotá D.C.",
-  "Bolívar",
-  "Boyacá",
-  "Caldas",
-  "Caquetá",
-  "Casanare",
-  "Cauca",
-  "Cesar",
-  "Chocó",
-  "Córdoba",
-  "Cundinamarca",
-  "Guainía",
-  "Guaviare",
-  "Huila",
-  "La Guajira",
-  "Magdalena",
-  "Meta",
-  "Nariño",
-  "Norte de Santander",
-  "Putumayo",
-  "Quindío",
-  "Risaralda",
-  "San Andrés",
-  "Santander",
-  "Sucre",
-  "Tolima",
-  "Valle del Cauca",
-  "Vaupés",
-  "Vichada",
-];
-
 import { cartTotal } from "../../domain/cart";
+import { DATA_POLICY_PATH, visiblePolicies } from "../content/policies";
+import { store } from "../content/store";
+import { useShippingRates } from "../hooks/useShippingRates";
 import { useServices } from "../services";
 
 export default function Checkout() {
   const { cart, placeOrder } = useServices();
   const [items, setItems] = useState(() => cart.items());
   const [submitting, setSubmitting] = useState(false);
+  const [acceptsPolicy, setAcceptsPolicy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
@@ -85,8 +53,34 @@ export default function Checkout() {
 
   const subtotal = cartTotal(items);
 
-  const shipping = 0;
-  const total = subtotal + shipping;
+  const {
+    rates,
+    unavailable: ratesUnavailable,
+    failed: ratesFailed,
+    reload: reloadRates,
+  } = useShippingRates();
+  // null = sin cobertura; undefined = aún no se sabe.
+  const shippingCost = rates.find(
+    (rate) => rate.department === form.shipping_department,
+  )?.cost;
+  const shippingReady = typeof shippingCost === "number";
+
+  // Sin política publicada no hay autorización válida, así que no se vende.
+  const policyPublished = visiblePolicies().some(
+    (policy) => DATA_POLICY_PATH === `/politicas/${policy.slug}`,
+  );
+  const canPay = shippingReady && policyPublished;
+
+  let payHelp: string | null = null;
+  if (!policyPublished)
+    payHelp = `Por ahora no podemos recibir pedidos en línea. Escríbenos a ${store.email}.`;
+  else if (ratesUnavailable) payHelp = ratesUnavailable;
+  else if (rates.every((rate) => rate.cost === null))
+    payHelp = "Por ahora no hay envíos disponibles.";
+  else if (!form.shipping_department)
+    payHelp = "Elige el departamento para calcular el envío y pagar.";
+  else if (!shippingReady)
+    payHelp = "Todavía no hacemos envíos a ese departamento.";
 
   const handleChange = (field: keyof typeof form, value: string) => {
     setForm((prev) => ({
@@ -98,7 +92,7 @@ export default function Checkout() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (items.length === 0) {
+    if (items.length === 0 || !canPay || typeof shippingCost !== "number") {
       return;
     }
 
@@ -107,7 +101,12 @@ export default function Checkout() {
 
     try {
       // Si todo va bien, el navegador sale hacia Wompi: el botón sigue ocupado.
-      await placeOrder({ ...form });
+      await placeOrder({
+        ...form,
+        expected_shipping_cost: shippingCost,
+        accepts_data_policy: acceptsPolicy,
+        data_policy_version: store.dataPolicyDate,
+      });
     } catch (err) {
       setError(
         errorMessage(
@@ -116,6 +115,9 @@ export default function Checkout() {
         ),
       );
       setSubmitting(false);
+      // Por si la tarifa cambió. No se espera: sin conexión quedaría en pausa,
+      // y la API rechaza de todos modos un costo desactualizado.
+      reloadRates();
     }
   };
 
@@ -139,10 +141,8 @@ export default function Checkout() {
   return (
     <div className="pt-24 pb-20">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* ...tu frontend existente... */}
-
         <form onSubmit={handleSubmit}>
-          <div className="grid lg:grid-cols-5 gap-10">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-10">
             {/* Form */}
             <div className="lg:col-span-3 space-y-6">
               <div className="space-y-4">
@@ -228,6 +228,7 @@ export default function Checkout() {
                     <Label htmlFor="shipping_department" className="font-body">Departamento *</Label>
                     <Select
                       value={form.shipping_department}
+                      disabled={rates.length === 0}
                       onValueChange={(v) =>
                         handleChange("shipping_department", v)
                       }
@@ -236,9 +237,14 @@ export default function Checkout() {
                         <SelectValue placeholder="Seleccionar" />
                       </SelectTrigger>
                       <SelectContent>
-                        {DEPARTMENTS.map((d) => (
-                          <SelectItem key={d} value={d}>
-                            {d}
+                        {rates.map(({ department, cost }) => (
+                          <SelectItem
+                            key={department}
+                            value={department}
+                            disabled={cost === null}
+                          >
+                            {department}
+                            {cost === null && " (sin envíos)"}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -280,7 +286,7 @@ export default function Checkout() {
                         />
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium font-body truncate">
+                        <p className="text-sm font-medium font-body wrap-anywhere">
                           {item.product_name}
                         </p>
                         <p className="text-xs text-muted-foreground font-body">
@@ -301,13 +307,46 @@ export default function Checkout() {
                   </div>
                   <div className="flex justify-between text-sm font-body">
                     <span className="text-muted-foreground">Envío</span>
-                    <span className="text-accent text-xs">Por confirmar</span>
+                    <span>
+                      {!shippingReady
+                        ? "—"
+                        : shippingCost === 0
+                          ? "Gratis"
+                          : formatCOP(shippingCost)}
+                    </span>
                   </div>
                   <div className="flex justify-between text-lg font-semibold font-body pt-2 border-t border-border">
-                    <span>Total</span>
-                    <span>{formatCOP(total)}</span>
+                    <span>{shippingReady ? "Total" : "Total sin envío"}</span>
+                    <span>{formatCOP(subtotal + (shippingCost ?? 0))}</span>
                   </div>
+                  <p className="text-xs text-muted-foreground font-body">
+                    Entrega en {store.deliveryTime} desde el pago aprobado.
+                  </p>
                 </div>
+
+                {policyPublished && (
+                  <label className="flex items-start gap-3 text-sm font-body">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={acceptsPolicy}
+                      onChange={(e) => setAcceptsPolicy(e.target.checked)}
+                      className="mt-0.5 size-5 shrink-0 accent-accent"
+                    />
+                    <span>
+                      Autorizo el uso de mis datos personales para gestionar este
+                      pedido, según la{" "}
+                      <Link
+                        to={DATA_POLICY_PATH}
+                        target="_blank"
+                        className="text-accent underline underline-offset-4"
+                      >
+                        política de tratamiento de datos
+                      </Link>
+                      . *
+                    </span>
+                  </label>
+                )}
 
                 {error && (
                   <p role="alert" className="text-sm text-destructive font-body">
@@ -317,7 +356,8 @@ export default function Checkout() {
 
                 <Button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !canPay}
+                  aria-describedby={payHelp ? "pay-help" : undefined}
                   className="w-full h-12 bg-accent text-accent-foreground hover:bg-accent/90 rounded-full font-body font-semibold"
                 >
                   {submitting ? (
@@ -325,6 +365,25 @@ export default function Checkout() {
                   ) : null}
                   Ir a pagar
                 </Button>
+                {payHelp && (
+                  <p
+                    id="pay-help"
+                    role="status"
+                    className="text-sm text-center font-body"
+                  >
+                    {payHelp}
+                  </p>
+                )}
+                {ratesFailed && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full rounded-full"
+                    onClick={reloadRates}
+                  >
+                    Volver a cargar
+                  </Button>
+                )}
                 <p className="text-xs text-muted-foreground text-center font-body">
                   Pagarás de forma segura en Wompi.
                 </p>

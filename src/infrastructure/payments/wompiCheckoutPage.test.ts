@@ -14,9 +14,12 @@ const details = {
   customer_phone: "+57 300 555 0101",
   shipping_address: "Calle 10 # 2-30",
   shipping_city: "Cali",
+  expected_shipping_cost: 25000,
+  accepts_data_policy: true,
+  data_policy_version: "2026-12-30",
 };
 
-const build = (department?: string) =>
+const build = (department = "") =>
   new URL(
     buildCheckoutUrl(
       payment,

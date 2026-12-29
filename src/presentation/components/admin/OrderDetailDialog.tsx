@@ -151,7 +151,9 @@ export default function OrderDetailDialog({
               <span>
                 {order.shipping_cost
                   ? formatCOP(order.shipping_cost)
-                  : "Por confirmar"}
+                  : order.data_policy_accepted_at
+                    ? "Gratis"
+                    : "Por confirmar"}
               </span>
             </div>
             <div className="flex justify-between text-base font-semibold font-body pt-1 border-t border-border">

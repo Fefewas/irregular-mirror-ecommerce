@@ -33,7 +33,7 @@ La API requiere `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `JWT_SECRET`, `JWT_EXPIRE
 
 ### Integración continua
 
-`.github/workflows/ci.yml` corre en cada pull request y en cada push a `main`: lint, typecheck, pruebas y build del frontend; typecheck y pruebas de la API; y la prueba SQL del inventario. No necesita secretos.
+`.github/workflows/ci.yml` corre en cada pull request y en cada push a `main`: lint, typecheck, pruebas y build del frontend; typecheck y pruebas de la API; y las pruebas SQL de inventario y envíos. No necesita secretos.
 
 ### Seguridad
 
@@ -51,11 +51,28 @@ El checkout redirige al [Web Checkout de Wompi](https://docs.wompi.co/docs/colom
 
 Para probar usa las llaves de sandbox (`pub_test_`, `prv_test_`, `test_events_`, `test_integrity_`) y `WOMPI_BASE_URL=https://sandbox.wompi.co/v1`; en producción, las `prod_` y `https://production.wompi.co/v1`. Todas deben ser del mismo ambiente. Tarjetas de prueba: `4242 4242 4242 4242` (aprobada) y `4111 1111 1111 1111` (rechazada). El webhook necesita una URL pública, así que en local solo llega a través de un túnel.
 
-Antes de desplegar esta versión, ejecuta en el SQL Editor de Supabase, en este orden, `api/database/migrations/20261227_payment_email_outbox.sql` `20261228_stock_on_payment.sql` y `20261229_stock_on_status.sql`.
+Antes de desplegar esta versión, ejecuta en el SQL Editor de Supabase, en este orden, `api/database/migrations/20261227_payment_email_outbox.sql`, `20261228_stock_on_payment.sql`, `20261229_stock_on_status.sql` y `20261230_shipping_and_consent.sql`.
 
 El inventario se descuenta una sola vez cuando el pedido se confirma: pago aprobado, o cambio manual a «pagado», «enviado» o «entregado». Si no alcanza, el pedido se guarda igual, el stock queda en 0 y el panel lo marca «Sin stock suficiente». Cancelar repone lo descontado, salvo que el pedido ya estuviera enviado o entregado (en ese caso ajusta el stock a mano). Los pedidos confirmados antes de `20261229_stock_on_status.sql` no descuentan ni reponen. `api/database/tests/run.sh` prueba esta lógica en un Postgres desechable (requiere Docker).
 
  El webhook usa la ruta existente `POST /api/wehooks/wompi`; conserva esa URL al configurarla en Wompi. Las notificaciones se guardan en una outbox y se reintentan con espera incremental. La entrega es al menos una vez: si el proceso cae después de que SMTP acepte el mensaje y antes de marcarlo enviado, el correo podría duplicarse.
+
+### Envíos por departamento
+
+La tarifa se cobra una vez por pedido y se edita en `/admin/envios`. Vacía (`null`) significa sin cobertura y `0`, envío gratis. La migración crea los 33 destinos sin tarifa: **hasta cargarlas no se puede comprar**.
+
+- `GET /api/shipping-rates`: público, lista `{ department, cost, updated_at }`.
+- `PUT /api/shipping-rates/:department`: administrador, recibe `{ "cost": 25000 }` o `{ "cost": null }`.
+
+`POST /api/orders` exige `shipping_department`, `expected_shipping_cost`, `accepts_data_policy: true` y `data_policy_version`. El valor cobrado sale siempre de la base; `expected_shipping_cost` solo se compara. Responde 409 `SHIPPING_COST_CHANGED` si la tarifa cambió y 409 `SHIPPING_UNAVAILABLE` si no hay cobertura; y 409 `DATA_POLICY_CHANGED` si el cliente vio otra versión de la política.
+
+### Políticas y datos del negocio
+
+Los datos del vendedor están en `src/presentation/content/store.ts` y los textos en `policies.ts`, en la misma carpeta. Una política con datos en `null` no se enlaza ni se abre en producción; en desarrollo se ve como borrador con la lista de lo que falta. Sin número de `whatsapp`, el botón no aparece.
+
+Cada pedido guarda cuándo se autorizó el uso de datos y la versión de la política. Al cambiar ese texto, actualiza `dataPolicyDate` en `store.ts` y `DATA_POLICY_VERSION` en `api/src/domain/order.ts`; si no coinciden, la API rechaza los pedidos y falla una prueba.
+
+**Antes de publicar:** completa `store.ts` y haz revisar los textos por un abogado. En producción, el checkout no deja pagar mientras la política de datos tenga pendientes. Después ejecuta la migración, publica API y frontend juntos y carga las tarifas.
 
 ### Errores de la API
 

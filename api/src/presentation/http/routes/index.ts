@@ -6,12 +6,14 @@ import type { OrderService } from "../../../application/orderService";
 import type { PaymentWebhookService } from "../../../application/paymentWebhookService";
 import type { TokenService } from "../../../application/ports/services";
 import type { ProductService } from "../../../application/productService";
+import type { ShippingService } from "../../../application/shippingService";
 import type { StorageService } from "../../../application/storageService";
 import { createAuthController } from "../controllers/authController";
 import { createCategoryController } from "../controllers/categoryController";
 import { createOrderController } from "../controllers/orderController";
 import { createPaymentController } from "../controllers/paymentController";
 import { createProductController } from "../controllers/productController";
+import { createShippingController } from "../controllers/shippingController";
 import { createStorageController } from "../controllers/storageController";
 import { createWebhookController } from "../controllers/webhookController";
 import { createAuthMiddleware } from "../middlewares/auth";
@@ -20,6 +22,7 @@ import { createCategoryRoutes } from "./categories";
 import { createOrderRoutes } from "./orders";
 import { createPaymentRoutes } from "./payments";
 import { createProductRoutes } from "./products";
+import { createShippingRateRoutes } from "./shippingRates";
 import { createStorageRoutes } from "./storage";
 import { createWebhookRoutes } from "./webhooks";
 
@@ -30,6 +33,7 @@ export type HttpDependencies = {
   paymentWebhookService: PaymentWebhookService;
   paymentStatusService: PaymentStatusService;
   productService: ProductService;
+  shippingService: ShippingService;
   storageService: StorageService;
   tokenService: TokenService;
 };
@@ -59,6 +63,13 @@ export function createRouter(deps: HttpDependencies) {
   router.use(
     "/payments",
     createPaymentRoutes(createPaymentController(deps.paymentStatusService)),
+  );
+  router.use(
+    "/shipping-rates",
+    createShippingRateRoutes(
+      createShippingController(deps.shippingService),
+      auth,
+    ),
   );
   router.use(
     "/orders",

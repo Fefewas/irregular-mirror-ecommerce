@@ -15,6 +15,7 @@ import type {
   OrderStatus,
   ShippingDetails,
 } from "../domain/order";
+import type { ShippingRate } from "../domain/shipping";
 import type { PaymentResult } from "../domain/payment";
 
 export interface ProductGateway {
@@ -37,6 +38,11 @@ export interface OrderGateway {
   list(): Promise<Order[]>;
   create(data: CreateOrderInput): Promise<CreateOrderResult>;
   updateStatus(id: string, status: OrderStatus): Promise<Order>;
+}
+
+export interface ShippingGateway {
+  list(): Promise<ShippingRate[]>;
+  updateCost(department: string, cost: number | null): Promise<ShippingRate>;
 }
 
 export interface PaymentGateway {

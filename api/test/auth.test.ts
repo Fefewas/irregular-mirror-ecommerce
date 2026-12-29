@@ -148,6 +148,7 @@ test("every administrative route rejects requests without a token", async () => 
     ["PUT", "/api/products/product-1"],
     ["PATCH", "/api/products/product-1"],
     ["POST", "/api/products/upload-image"],
+    ["PUT", "/api/shipping-rates/Antioquia"],
     ["GET", "/api/orders"],
     ["GET", "/api/orders/order-1"],
     ["PATCH", "/api/orders/order-1/status"],
