@@ -59,7 +59,7 @@ export function buildPolicies(store: StoreInfo): Policy[] {
       {
         heading: "Cuánto cuesta",
         paragraphs: [
-          "El envío se cobra una vez por pedido, según el departamento de entrega. Verás el valor exacto y el total antes de pagar.",
+          "El envío depende del tamaño y el peso de cada espejo empacado, de su valor y del departamento de entrega. Verás el costo exacto y el total antes de pagar.",
         ],
       },
       {

@@ -1,13 +1,6 @@
 import Joi, { type ObjectSchema } from "joi";
-import type { CreateOrderInput, OrderLineItemInput } from "../../../domain/order";
-
-const orderItemSchema: ObjectSchema<OrderLineItemInput> =
-  Joi.object<OrderLineItemInput>({
-    product_id: Joi.string()
-      .guid({ version: ["uuidv4", "uuidv5"] })
-      .required(),
-    quantity: Joi.number().integer().min(1).required(),
-  });
+import type { CreateOrderInput } from "../../../domain/order";
+import orderItemSchema = require("./orderItemValidator");
 
 const orderSchema: ObjectSchema<CreateOrderInput> =
   Joi.object<CreateOrderInput>({

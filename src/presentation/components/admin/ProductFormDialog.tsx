@@ -32,7 +32,17 @@ const SHAPES: ProductShape[] = [
   "clásico",
 ];
 
-type ProductForm = {
+/** Caja lista para enviar: con esto y el destino se calcula el envío. */
+const PACKAGE_FIELDS = [
+  { key: "package_length_cm", label: "Largo (cm)" },
+  { key: "package_width_cm", label: "Ancho (cm)" },
+  { key: "package_height_cm", label: "Alto (cm)" },
+  { key: "package_weight_kg", label: "Peso con empaque (kg)" },
+] as const;
+
+type PackageForm = Record<(typeof PACKAGE_FIELDS)[number]["key"], string>;
+
+type ProductForm = PackageForm & {
   name: string;
   slug: string;
   short_description: string;
@@ -73,6 +83,10 @@ function toForm(product: Product | null): ProductForm {
       dimensions: "",
       material: "",
       weight: "",
+      package_length_cm: "",
+      package_width_cm: "",
+      package_height_cm: "",
+      package_weight_kg: "",
       stock: "",
       is_featured: false,
       is_active: true,
@@ -91,6 +105,10 @@ function toForm(product: Product | null): ProductForm {
     dimensions: product.dimensions || "",
     material: product.material || "",
     weight: product.weight ?? "",
+    package_length_cm: String(product.package_length_cm ?? ""),
+    package_width_cm: String(product.package_width_cm ?? ""),
+    package_height_cm: String(product.package_height_cm ?? ""),
+    package_weight_kg: String(product.package_weight_kg ?? ""),
     stock: product.stock ?? "",
     is_featured: product.is_featured ?? false,
     is_active: product.is_active ?? true,
@@ -154,6 +172,9 @@ export default function ProductFormDialog({
       return next;
     });
 
+  // Una caja a medias no sirve para cotizar: van las cuatro medidas o ninguna.
+  const packageStarted = PACKAGE_FIELDS.some(({ key }) => form[key] !== "");
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSaving(true);
@@ -165,6 +186,10 @@ export default function ProductFormDialog({
         ? Number(form.compare_at_price)
         : null,
       weight: form.weight ? Number(form.weight) : null,
+      package_length_cm: Number(form.package_length_cm) || null,
+      package_width_cm: Number(form.package_width_cm) || null,
+      package_height_cm: Number(form.package_height_cm) || null,
+      package_weight_kg: Number(form.package_weight_kg) || null,
       stock: Number(form.stock) || 0,
       images: form.images
         .split("\n")
@@ -333,6 +358,34 @@ export default function ProductFormDialog({
               />
             </div>
           </div>
+
+          <fieldset aria-describedby="product-package-help">
+            <legend className="text-sm font-medium">Caja para envío</legend>
+            <p
+              id="product-package-help"
+              className="mt-1 text-xs text-muted-foreground"
+            >
+              Medidas del espejo ya empacado. Sin ellas no se puede calcular el
+              envío ni comprar el producto en línea.
+            </p>
+            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 items-end gap-4">
+              {PACKAGE_FIELDS.map(({ key, label }) => (
+                <div key={key}>
+                  <Label htmlFor={key}>{label}</Label>
+                  <Input
+                    id={key}
+                    type="number"
+                    min="0.1"
+                    step="0.1"
+                    required={packageStarted}
+                    value={form[key]}
+                    onChange={(e) => set(key, e.target.value)}
+                    className="mt-1.5"
+                  />
+                </div>
+              ))}
+            </div>
+          </fieldset>
 
           <div>
             <Label htmlFor="product-images">Imágenes (una URL por línea)</Label>

@@ -35,6 +35,11 @@ export type Product = {
   dimensions: string | null;
   material: string | null;
   weight: number | null;
+  /** Caja lista para enviar; ver hasPackageData en shipping.ts. */
+  package_length_cm: number | null;
+  package_width_cm: number | null;
+  package_height_cm: number | null;
+  package_weight_kg: number | null;
   stock: number;
   is_featured: boolean;
   is_active: boolean;
@@ -59,6 +64,10 @@ export type ProductInput = {
   dimensions?: string;
   material?: string;
   weight?: number | null;
+  package_length_cm?: number | null;
+  package_width_cm?: number | null;
+  package_height_cm?: number | null;
+  package_weight_kg?: number | null;
   stock?: number;
   /** Al editar: stock que se estaba viendo, para no pisar ventas recientes. */
   expected_stock?: number;

@@ -15,7 +15,15 @@ import type {
   OrderStatus,
   ShippingDetails,
 } from "../domain/order";
-import type { ShippingRate } from "../domain/shipping";
+import type {
+  ShippingConfig,
+  ShippingQuoteInput,
+  ShippingRate,
+  ShippingSettings,
+  ShippingZone,
+  ShippingZoneName,
+  ShippingZoneTariff,
+} from "../domain/shipping";
 import type { PaymentResult } from "../domain/payment";
 
 export interface ProductGateway {
@@ -45,7 +53,18 @@ export interface OrderGateway {
 
 export interface ShippingGateway {
   list(): Promise<ShippingRate[]>;
-  updateCost(department: string, cost: number | null): Promise<ShippingRate>;
+  updateDepartmentZone(
+    department: string,
+    zone: ShippingZoneName | null,
+  ): Promise<ShippingRate>;
+  /** Costo de envío en pesos. Rechaza con el motivo si no se puede calcular. */
+  quote(input: ShippingQuoteInput): Promise<number>;
+  getConfig(): Promise<ShippingConfig>;
+  updateZone(
+    zone: ShippingZoneName,
+    tariff: ShippingZoneTariff,
+  ): Promise<ShippingZone>;
+  updateSettings(settings: ShippingSettings): Promise<ShippingSettings>;
 }
 
 export interface PaymentGateway {

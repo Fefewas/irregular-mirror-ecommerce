@@ -91,6 +91,50 @@ describe("formularios del catálogo", () => {
   });
 });
 
+describe("caja para envío", () => {
+  async function fill(values: Record<string, string>) {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    renderWithServices(
+      <ProductFormDialog
+        open
+        onOpenChange={() => {}}
+        product={null}
+        categories={[]}
+        onSave={onSave}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getAllByRole("textbox")[0], "Espejo");
+    await user.type(screen.getAllByRole("spinbutton")[0], "1000");
+    for (const [label, value] of Object.entries(values)) {
+      await user.type(screen.getByLabelText(label), value);
+    }
+    await user.click(screen.getByRole("button", { name: "Crear producto" }));
+    return onSave;
+  }
+
+  it("envía las cuatro medidas como números", async () => {
+    const onSave = await fill({
+      "Largo (cm)": "90",
+      "Ancho (cm)": "70",
+      "Alto (cm)": "12.5",
+      "Peso con empaque (kg)": "10",
+    });
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        package_length_cm: 90,
+        package_width_cm: 70,
+        package_height_cm: 12.5,
+        package_weight_kg: 10,
+      }),
+    );
+  });
+
+  it("no guarda una caja a medias", async () => {
+    expect(await fill({ "Largo (cm)": "90" })).not.toHaveBeenCalled();
+  });
+});
+
 describe("stock al editar un producto", () => {
   const product = {
     id: "p1",

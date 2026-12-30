@@ -346,8 +346,8 @@ function ProductDetailContent({ slug }: { slug?: string }) {
               <div className="rounded-2xl bg-secondary/50 p-5 space-y-3 text-sm font-body">
                 <p className="flex gap-3">
                   <Truck className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" />
-                  Entrega en {store.deliveryTime}. El envío se calcula según tu
-                  departamento, antes de pagar.
+                  Entrega en {store.deliveryTime}. El envío se calcula antes de
+                  pagar, según el tamaño del espejo y tu departamento.
                 </p>
                 <p className="flex gap-3">
                   <ShieldCheck className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" />

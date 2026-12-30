@@ -18,6 +18,7 @@ type DeleteConfirmDialogProps = {
   description: string;
   loading?: boolean;
   onConfirm: () => void | Promise<void>;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 export default function DeleteConfirmDialog({
@@ -27,10 +28,11 @@ export default function DeleteConfirmDialog({
   description,
   loading,
   onConfirm,
+  onCloseAutoFocus,
 }: DeleteConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

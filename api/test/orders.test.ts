@@ -41,14 +41,47 @@ const customerDetails = {
   data_policy_version: DATA_POLICY_VERSION,
 };
 
-const shippingRateRepository: typeof import("../src/main/container").shippingRateRepository =
-  require("../dist/main/container").shippingRateRepository;
+const shippingRepository: typeof import("../src/main/container").shippingRepository =
+  require("../dist/main/container").shippingRepository;
 
+/** Costo por caja; la fórmula se prueba en shipping.test.ts. */
 let shippingCost: number | null = 25000;
-shippingRateRepository.findByDepartment = async (department) =>
+shippingRepository.findByDepartment = async (department) =>
   department === "Bogotá D.C."
-    ? { department, cost: shippingCost, updated_at: "2026-12-30T00:00:00Z" }
+    ? {
+        department,
+        zone: shippingCost === null ? null : "urbano",
+        updated_at: "2026-12-30T00:00:00Z",
+      }
     : null;
+shippingRepository.findZones = async () => [
+  {
+    zone: "urbano",
+    first_kg: shippingCost ?? 0,
+    extra_kg: 0,
+    heavy_min: null,
+    heavy_per_kg: null,
+  },
+];
+shippingRepository.findSettings = async () => ({
+  light_max_kg: 6,
+  light_factor: 222,
+  heavy_factor: 400,
+  insurance_pct: 0,
+  light_insurance_min: 0,
+  heavy_insurance_min: 0,
+  packing_cost: 0,
+  margin_pct: 0,
+  rounding: 1,
+  max_side_cm: 250,
+  max_weight_kg: 150,
+});
+const packed = {
+  package_length_cm: 50,
+  package_width_cm: 50,
+  package_height_cm: 10,
+  package_weight_kg: 3,
+};
 
 async function withServer(callback: (baseUrl: string) => Promise<void>) {
   const server = app.listen(0);
@@ -100,6 +133,7 @@ test("order creation totals server-side product prices and Wompi amount", async 
         id: productId,
         name: "Espejo",
         price: 125000,
+        ...packed,
         stock: 5,
         is_active: true,
         images: ["https://example.invalid/image.png"],
@@ -121,6 +155,7 @@ test("order creation totals server-side product prices and Wompi amount", async 
       const response = await createOrderRequest(baseUrl, {
         ...customerDetails,
         expected_subtotal: 375000,
+        expected_shipping_cost: 75000,
         items: [
           { product_id: productId, quantity: 1 },
           { product_id: productId, quantity: 2 },
@@ -132,12 +167,12 @@ test("order creation totals server-side product prices and Wompi amount", async 
       assert.equal(body.success, true);
       assert.deepEqual(queriedProductIds, [productId]);
       assert.equal(insertedOrder?.subtotal, 375000);
-      assert.equal(insertedOrder?.shipping_cost, 25000);
-      assert.equal(insertedOrder?.total, 400000);
+      assert.equal(insertedOrder?.shipping_cost, 75000);
+      assert.equal(insertedOrder?.total, 450000);
       assert.ok(insertedOrder?.data_policy_accepted_at);
       assert.equal(insertedOrder?.data_policy_version, DATA_POLICY_VERSION);
       assert.equal(body.data.order.items[0].price, 125000);
-      assert.equal(body.data.wompi.amountInCents, 40000000);
+      assert.equal(body.data.wompi.amountInCents, 45000000);
       assert.equal(body.data.wompi.currency, "COP");
     });
   } finally {
@@ -227,6 +262,7 @@ test("order creation surfaces persistence failures", async () => {
       id: productId,
       name: "Espejo",
       price: 100000,
+      ...packed,
       stock: 2,
       is_active: true,
       is_deleted: false,
@@ -350,7 +386,7 @@ test("admin can update order status with the status-only request contract", asyn
   }
 });
 
-test("order creation charges and signs the current shipping rate", async () => {
+test("order creation charges and signs the current shipping cost", async () => {
   const originalFindByIds = productRepository.findByIds;
   const originalCreate = orderRepository.create;
   const inserted: Array<Parameters<typeof orderRepository.create>[0]> = [];
@@ -360,6 +396,7 @@ test("order creation charges and signs the current shipping rate", async () => {
         id: productId,
         name: "Espejo",
         price: 100000,
+        ...packed,
         stock: 5,
         is_active: true,
         images: [],
@@ -442,70 +479,6 @@ test("order creation charges and signs the current shipping rate", async () => {
     shippingCost = 25000;
     productRepository.findByIds = originalFindByIds;
     orderRepository.create = originalCreate;
-  }
-});
-
-test("shipping rates are public to read and validated when an admin edits them", async () => {
-  const originalFindAll = shippingRateRepository.findAll;
-  const originalUpdate = shippingRateRepository.updateCost;
-  const rate = (department: string, cost: number | null) => ({
-    department,
-    cost,
-    updated_at: "2026-12-30T00:00:00Z",
-  });
-  const saved: Array<[string, number | null]> = [];
-  shippingRateRepository.findAll = async () => [
-    rate("Cundinamarca", 1),
-    rate("Córdoba", null),
-  ];
-  shippingRateRepository.updateCost = async (department, cost) => {
-    if (department !== "Bogotá D.C.") return null;
-    saved.push([department, cost]);
-    return rate(department, cost);
-  };
-
-  try {
-    await withServer(async (baseUrl) => {
-      const list = await fetch(`${baseUrl}/api/shipping-rates`);
-      assert.equal(list.status, 200);
-      assert.deepEqual(
-        (await list.json()).data.map((r: { department: string }) => r.department),
-        ["Córdoba", "Cundinamarca"],
-      );
-
-      const put = (department: string, body: object) =>
-        fetch(
-          `${baseUrl}/api/shipping-rates/${encodeURIComponent(department)}`,
-          {
-            method: "PUT",
-            headers: {
-              authorization: `Bearer ${adminToken()}`,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify(body),
-          },
-        );
-      assert.equal((await put("Bogotá D.C.", { cost: 18000 })).status, 200);
-      assert.equal((await put("Bogotá D.C.", { cost: null })).status, 200);
-      assert.equal((await put("Narnia", { cost: 1 })).status, 404);
-      for (const department of ["\0", " ", "Cauca\n", "<b>", "a".repeat(101)]) {
-        const response = await put(department, { cost: 1 });
-        assert.equal(response.status, 400, JSON.stringify(department));
-        const { error } = await response.json();
-        assert.equal(error.code, "VALIDATION_ERROR");
-        assert.equal(error.details[0].field, "department");
-      }
-      for (const body of [{}, { cost: -1 }, { cost: 10.5 }, { cost: "" }]) {
-        assert.equal((await put("Bogotá D.C.", body)).status, 400);
-      }
-      assert.deepEqual(saved, [
-        ["Bogotá D.C.", 18000],
-        ["Bogotá D.C.", null],
-      ]);
-    });
-  } finally {
-    shippingRateRepository.findAll = originalFindAll;
-    shippingRateRepository.updateCost = originalUpdate;
   }
 });
 

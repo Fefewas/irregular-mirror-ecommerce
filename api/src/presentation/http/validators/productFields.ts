@@ -1,5 +1,7 @@
 import Joi from "joi";
 
+const packageSize = Joi.number().positive().max(10_000).allow(null);
+
 /** Campos de un producto, sin valores por defecto: al editar, lo omitido no se toca. */
 const productFields = {
   name: Joi.string().required(),
@@ -14,6 +16,10 @@ const productFields = {
   dimensions: Joi.string().allow(""),
   material: Joi.string().allow(""),
   weight: Joi.number().positive().allow(null),
+  package_length_cm: packageSize,
+  package_width_cm: packageSize,
+  package_height_cm: packageSize,
+  package_weight_kg: packageSize,
   stock: Joi.number().integer().min(0),
   is_featured: Joi.boolean(),
   is_active: Joi.boolean(),

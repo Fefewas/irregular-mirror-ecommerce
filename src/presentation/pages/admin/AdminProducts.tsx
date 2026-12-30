@@ -6,6 +6,7 @@ import { Badge } from "../../components/ui/badge";
 import { Loader2, Plus, Pencil, Trash2, Search } from "lucide-react";
 import { toast } from "sonner";
 
+import CategoriesDialog from "../../components/admin/CategoriesDialog";
 import ProductFormDialog from "../../components/admin/ProductFormDialog";
 import DeleteConfirmDialog from "../../components/admin/DeleteConfirmDialog";
 
@@ -13,6 +14,7 @@ import { formatCOP } from "../../lib/formatCurrency";
 
 import { errorMessage } from "../../lib/errorMessage";
 import type { Product, ProductInput } from "../../../domain/catalog";
+import { hasPackageData } from "../../../domain/shipping";
 
 
 import { useServices } from "../../services";
@@ -178,16 +180,24 @@ export default function AdminProducts() {
           </p>
         </div>
 
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-          className="bg-accent text-accent-foreground hover:bg-accent/90 rounded-full"
-        >
-          <Plus className="w-4 h-4 mr-1" />
-          Nuevo producto
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <CategoriesDialog
+            categories={categories}
+            products={products}
+            disabled={isLoading}
+          />
+
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setFormOpen(true);
+            }}
+            className="bg-accent text-accent-foreground hover:bg-accent/90 rounded-full"
+          >
+            <Plus className="w-4 h-4 mr-1" />
+            Nuevo producto
+          </Button>
+        </div>
       </div>
 
       {/* Search */}
@@ -271,6 +281,12 @@ export default function AdminProducts() {
                           <p className="text-xs text-muted-foreground truncate">
                             {product.slug}
                           </p>
+
+                          {!hasPackageData(product) && (
+                            <p className="text-xs text-destructive">
+                              Sin medidas de envío: no se puede comprar
+                            </p>
+                          )}
                         </div>
                       </div>
                     </td>

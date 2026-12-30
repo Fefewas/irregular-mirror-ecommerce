@@ -11,7 +11,13 @@ import type {
   OrderRow,
   OrderStatus,
 } from "../../domain/order";
-import type { ShippingRateRow } from "../../domain/shipping";
+import type {
+  ShippingRateRow,
+  ShippingSettings,
+  ShippingZoneName,
+  ShippingZoneRow,
+  UpdateShippingZoneInput,
+} from "../../domain/shipping";
 import type { PaymentEmailOutboxRow } from "../../domain/paymentEmailOutbox";
 
 export interface ProductRepository {
@@ -51,14 +57,21 @@ export interface OrderRepository {
   ): Promise<boolean>;
 }
 
-export interface ShippingRateRepository {
+export interface ShippingRepository {
   findAll(): Promise<ShippingRateRow[]>;
   findByDepartment(department: string): Promise<ShippingRateRow | null>;
   /** Devuelve null si el departamento no existe. */
-  updateCost(
+  updateDepartmentZone(
     department: string,
-    cost: number | null,
+    zone: ShippingZoneName | null,
   ): Promise<ShippingRateRow | null>;
+  findZones(): Promise<ShippingZoneRow[]>;
+  updateZone(
+    zone: ShippingZoneName,
+    data: UpdateShippingZoneInput,
+  ): Promise<ShippingZoneRow>;
+  findSettings(): Promise<ShippingSettings>;
+  updateSettings(data: ShippingSettings): Promise<ShippingSettings>;
 }
 
 export interface PaymentEmailOutboxRepository {

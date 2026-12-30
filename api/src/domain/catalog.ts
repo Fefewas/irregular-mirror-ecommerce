@@ -40,6 +40,11 @@ export type ProductRow = {
   dimensions: string | null;
   material: string | null;
   weight: number | null;
+  /** Caja lista para enviar. Sin las cuatro medidas no se puede cotizar el envío. */
+  package_length_cm: number | null;
+  package_width_cm: number | null;
+  package_height_cm: number | null;
+  package_weight_kg: number | null;
   stock: number;
   is_featured: boolean;
   is_active: boolean;
@@ -61,6 +66,10 @@ export type ProductInsert = {
   dimensions?: string | null;
   material?: string | null;
   weight?: number | null;
+  package_length_cm?: number | null;
+  package_width_cm?: number | null;
+  package_height_cm?: number | null;
+  package_weight_kg?: number | null;
   stock?: number;
   is_featured?: boolean;
   is_active?: boolean;

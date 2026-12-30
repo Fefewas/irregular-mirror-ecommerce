@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseShippingCost } from "./shipping";
+import { parseDecimal, parsePesos } from "./shipping";
 
 it.each([
   ["", null],
@@ -13,6 +13,18 @@ it.each([
   ["-1", undefined],
   ["gratis", undefined],
   ["99999999", undefined],
-])("interpreta la tarifa «%s»", (text, expected) => {
-  expect(parseShippingCost(text)).toBe(expected);
+])("interpreta los pesos «%s»", (text, expected) => {
+  expect(parsePesos(text)).toBe(expected);
+});
+
+it.each([
+  ["222", 222],
+  ["1,5", 1.5],
+  ["1.5", 1.5],
+  ["-10", -10],
+  ["", undefined],
+  ["1.000,5", undefined],
+  ["diez", undefined],
+])("interpreta el número «%s»", (text, expected) => {
+  expect(parseDecimal(text)).toBe(expected);
 });

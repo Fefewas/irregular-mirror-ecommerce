@@ -18,6 +18,7 @@ import { errorMessage } from "../lib/errorMessage";
 import { cartTotal } from "../../domain/cart";
 import { DATA_POLICY_PATH, visiblePolicies } from "../content/policies";
 import { store } from "../content/store";
+import { useShippingQuote } from "../hooks/useShippingQuote";
 import { useShippingRates } from "../hooks/useShippingRates";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useServices } from "../services";
@@ -64,10 +65,8 @@ export default function Checkout() {
     failed: ratesFailed,
     reload: reloadRates,
   } = useShippingRates();
-  // null = sin cobertura; undefined = aún no se sabe.
-  const shippingCost = rates.find(
-    (rate) => rate.department === form.shipping_department,
-  )?.cost;
+  const quote = useShippingQuote(form.shipping_department, items);
+  const shippingCost = quote.cost;
   const shippingReady = typeof shippingCost === "number";
 
   // Sin política publicada no hay autorización válida, así que no se vende.
@@ -80,12 +79,11 @@ export default function Checkout() {
   if (!policyPublished)
     payHelp = `Por ahora no podemos recibir pedidos en línea. Escríbenos a ${store.email}.`;
   else if (ratesUnavailable) payHelp = ratesUnavailable;
-  else if (rates.every((rate) => rate.cost === null))
+  else if (rates.every((rate) => rate.zone === null))
     payHelp = "Por ahora no hay envíos disponibles.";
   else if (!form.shipping_department)
     payHelp = "Elige el departamento para calcular el envío y pagar.";
-  else if (!shippingReady)
-    payHelp = "Todavía no hacemos envíos a ese departamento.";
+  else payHelp = quote.unavailable;
 
   const handleChange = (field: keyof typeof form, value: string) => {
     setForm((prev) => ({
@@ -132,9 +130,10 @@ export default function Checkout() {
         ),
       );
       setSubmitting(false);
-      // Por si la tarifa o un precio cambió. No se espera: sin conexión quedaría en pausa,
+      // Por si el envío o un precio cambió. No se espera: sin conexión quedaría en pausa,
       // y la API rechaza de todos modos un valor desactualizado.
       reloadRates();
+      quote.reload();
       void reloadPrices();
     }
   };
@@ -255,14 +254,14 @@ export default function Checkout() {
                         <SelectValue placeholder="Seleccionar" />
                       </SelectTrigger>
                       <SelectContent>
-                        {rates.map(({ department, cost }) => (
+                        {rates.map(({ department, zone }) => (
                           <SelectItem
                             key={department}
                             value={department}
-                            disabled={cost === null}
+                            disabled={zone === null}
                           >
                             {department}
-                            {cost === null && " (sin envíos)"}
+                            {zone === null && " (sin envíos)"}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -407,6 +406,28 @@ export default function Checkout() {
                   >
                     {payHelp}
                   </p>
+                )}
+                {quote.failed && !ratesUnavailable && (
+                  <>
+                    <p className="text-sm text-center font-body">
+                      ¿Necesitas ayuda? Escríbenos a{" "}
+                      <a
+                        href={`mailto:${store.email}`}
+                        className="text-accent underline underline-offset-4 wrap-anywhere"
+                      >
+                        {store.email}
+                      </a>
+                      .
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full rounded-full"
+                      onClick={quote.reload}
+                    >
+                      Volver a calcular el envío
+                    </Button>
+                  </>
                 )}
                 {ratesFailed && (
                   <Button

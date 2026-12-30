@@ -1,9 +1,15 @@
 import Joi, { type ObjectSchema } from "joi";
-import type { UpdateShippingRateInput } from "../../../domain/shipping";
+import {
+  SHIPPING_ZONES,
+  type UpdateShippingRateInput,
+} from "../../../domain/shipping";
 
 const shippingRateSchema: ObjectSchema<UpdateShippingRateInput> =
   Joi.object<UpdateShippingRateInput>({
-    cost: Joi.number().integer().min(0).max(10_000_000).allow(null).required(),
+    zone: Joi.string()
+      .valid(...SHIPPING_ZONES)
+      .allow(null)
+      .required(),
   });
 
 export = shippingRateSchema;

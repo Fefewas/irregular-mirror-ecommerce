@@ -63,20 +63,33 @@ El checkout redirige al [Web Checkout de Wompi](https://docs.wompi.co/docs/colom
 
 Para probar usa las llaves de sandbox (`pub_test_`, `prv_test_`, `test_events_`, `test_integrity_`) y `WOMPI_BASE_URL=https://sandbox.wompi.co/v1`; en producción, las `prod_` y `https://production.wompi.co/v1`. Todas deben ser del mismo ambiente. Tarjetas de prueba: `4242 4242 4242 4242` (aprobada) y `4111 1111 1111 1111` (rechazada). El webhook necesita una URL pública, así que en local solo llega a través de un túnel.
 
-Antes de desplegar esta versión, ejecuta en el SQL Editor de Supabase, en este orden, `api/database/migrations/20261227_payment_email_outbox.sql`, `20261228_stock_on_payment.sql`, `20261229_stock_on_status.sql` y `20261230_shipping_and_consent.sql`.
+Antes de desplegar esta versión, ejecuta en el SQL Editor de Supabase, en este orden, `api/database/migrations/20261227_payment_email_outbox.sql`, `20261228_stock_on_payment.sql`, `20261229_stock_on_status.sql`, `20261230_shipping_and_consent.sql` y `20261231_shipping_formula.sql`.
 
 El inventario se descuenta una sola vez cuando el pedido se confirma: pago aprobado, o cambio manual a «pagado», «enviado» o «entregado». Si no alcanza, el pedido se guarda igual, el stock queda en 0 y el panel lo marca «Sin stock suficiente». Cancelar repone lo descontado, salvo que el pedido ya estuviera enviado o entregado (en ese caso ajusta el stock a mano). Los pedidos confirmados antes de `20261229_stock_on_status.sql` no descuentan ni reponen. `api/database/tests/run.sh` prueba esta lógica en un Postgres desechable (requiere Docker).
 
  El webhook usa la ruta existente `POST /api/wehooks/wompi`; conserva esa URL al configurarla en Wompi. Las notificaciones se guardan en una outbox y se reintentan con espera incremental. La entrega es al menos una vez: si el proceso cae después de que SMTP acepte el mensaje y antes de marcarlo enviado, el correo podría duplicarse.
 
-### Envíos por departamento
+### Envíos
 
-La tarifa se cobra una vez por pedido y se edita en `/admin/envios`. Vacía (`null`) significa sin cobertura y `0`, envío gratis. La migración crea los 33 destinos sin tarifa: **hasta cargarlas no se puede comprar**.
+El costo se calcula como lo cobra Servientrega: **cada unidad viaja en su propia caja** y paga el mayor entre su peso y el que resulta de sus medidas, según el trayecto. La fórmula vive solo en `quoteShipping` (`api/src/domain/shipping.ts`):
 
-- `GET /api/shipping-rates`: público, lista `{ department, cost, updated_at }`.
-- `PUT /api/shipping-rates/:department`: administrador, recibe `{ "cost": 25000 }` o `{ "cost": null }`.
+```
+liviano = redondear arriba(máx(peso, m³ × 222))
+hasta 6 kg:  kilo inicial + kilo adicional × (liviano − 1) + seguro (1 % del precio, mínimo $800)
+más de 6 kg: máx(flete mínimo, redondear arriba(máx(peso, m³ × 400)) × tarifa por kilo) + seguro (1 %, mínimo $7.000)
+envío = (suma de cajas + empaque) × (1 + margen), redondeado hacia arriba a $1.000
+```
 
-`POST /api/orders` exige `shipping_department`, `expected_shipping_cost`, `expected_subtotal`, `accepts_data_policy: true` y `data_policy_version`. El valor cobrado sale siempre de la base; `expected_shipping_cost` y `expected_subtotal` (lo que vio el cliente) solo se comparan. Responde 409 `PRODUCT_PRICE_CHANGED` si cambió algún precio, 409 `STORE_OUTDATED` si falta `expected_subtotal` (tienda abierta desde antes de actualizarla), 409 `SHIPPING_COST_CHANGED` si la tarifa cambió, 409 `SHIPPING_UNAVAILABLE` si no hay cobertura y 409 `DATA_POLICY_CHANGED` si el cliente vio otra versión de la política.
+Todos los valores se editan en `/admin/envios`. Vienen del [tarifario oficial](https://www.servientrega.com/wps/portal/tarifas) de contado vigente desde el 1 de agosto de 2026, salvo dos: los factores 222 y 400 son de documentos anteriores de Servientrega, y **la tarifa por kilo de caja pesada es una estimación** (flete mínimo ÷ 30 kg), porque no está publicada. Cotízala antes de vender espejos grandes. Tampoco están confirmados el IVA, el recargo por tamaño ni las condiciones para vidrio.
+
+Para poder vender hay que ejecutar `20261231_shipping_formula.sql`, asignar el trayecto de cada departamento según la ciudad de despacho (vacío = sin cobertura) y cargar en cada producto las medidas de la caja (`package_length_cm`, `package_width_cm`, `package_height_cm`, `package_weight_kg`). La columna `shipping_rates.cost` ya no se usa.
+
+- `GET /api/shipping-rates`: público, lista `{ department, zone, updated_at }`.
+- `PUT /api/shipping-rates/:department`: administrador, recibe `{ "zone": "nacional" }` o `{ "zone": null }`.
+- `POST /api/shipping-quote`: público, máximo 60 por minuto e IP. Recibe `{ department, items: [{ product_id, quantity }] }` y devuelve `{ cost }`.
+- `GET` y `PUT /api/shipping-settings`, `PUT /api/shipping-settings/zones/:zone`: administrador, ajustes y tarifas por trayecto.
+
+`POST /api/orders` exige `shipping_department`, `expected_shipping_cost`, `expected_subtotal`, `accepts_data_policy: true` y `data_policy_version`. El valor cobrado lo calcula siempre la API; `expected_shipping_cost` y `expected_subtotal` (lo que vio el cliente) solo se comparan. Responde 409 `PRODUCT_PRICE_CHANGED` si cambió algún precio, 409 `STORE_OUTDATED` si falta `expected_subtotal` (tienda abierta desde antes de actualizarla), 409 `SHIPPING_COST_CHANGED` si el envío cambió, 409 `SHIPPING_UNAVAILABLE` si no hay cobertura, 409 `PACKAGE_DATA_MISSING` si un producto no tiene medidas de caja, 409 `PACKAGE_TOO_LARGE` si excede los límites del destino y 409 `DATA_POLICY_CHANGED` si el cliente vio otra versión de la política.
 
 ### Políticas y datos del negocio
 
@@ -84,7 +97,7 @@ Los datos del vendedor están en `src/presentation/content/store.ts` y los texto
 
 Cada pedido guarda cuándo se autorizó el uso de datos y la versión de la política. Al cambiar ese texto, actualiza `dataPolicyDate` en `store.ts` y `DATA_POLICY_VERSION` en `api/src/domain/order.ts`; si no coinciden, la API rechaza los pedidos y falla una prueba.
 
-**Antes de publicar:** completa `store.ts` y haz revisar los textos por un abogado. En producción, el checkout no deja pagar mientras la política de datos tenga pendientes. Después ejecuta la migración, publica API y frontend juntos y carga las tarifas.
+**Antes de publicar:** completa `store.ts` y haz revisar los textos por un abogado. En producción, el checkout no deja pagar mientras la política de datos tenga pendientes. Después ejecuta la migración, publica API y frontend juntos, asigna los trayectos y carga las medidas de cada caja.
 
 ### Errores de la API
 

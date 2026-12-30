@@ -28,7 +28,6 @@ const PageNotFound = lazyPage(() => import("../presentation/pages/PageNotFound")
 const Login = lazyPage(() => import("../presentation/pages/Login"));
 const AdminDashboard = lazyPage(() => import("../presentation/pages/admin/AdminDashboard"));
 const AdminProducts = lazyPage(() => import("../presentation/pages/admin/AdminProducts"));
-const AdminCategories = lazyPage(() => import("../presentation/pages/admin/AdminCategories"));
 const AdminOrders = lazyPage(() => import("../presentation/pages/admin/AdminOrders"));
 const AdminShipping = lazyPage(() => import("../presentation/pages/admin/AdminShipping"));
 const AdminLayout = lazyPage(() => import("../presentation/components/admin/AdminLayout"));
@@ -72,7 +71,8 @@ function App() {
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="productos" element={<AdminProducts />} />
-            <Route path="categorias" element={<AdminCategories />} />
+            {/* Las categorías se gestionan en Productos; conserva enlaces guardados. */}
+            <Route path="categorias" element={<Navigate to="/admin/productos" replace />} />
             <Route path="pedidos" element={<AdminOrders />} />
             <Route path="envios" element={<AdminShipping />} />
           </Route>

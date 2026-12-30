@@ -33,10 +33,10 @@ afterEach(() => {
   onlineManager.setOnline(true);
 });
 
-it("conserva la tabla de tarifas si falla una recarga", async () => {
+it("conserva la lista de destinos si falla una recarga", async () => {
   const list = vi
     .spyOn(services.shipping, "list")
-    .mockResolvedValue([{ department: "Caldas", cost: 0, updated_at: "" }]);
+    .mockResolvedValue([{ department: "Caldas", zone: "nacional", updated_at: "" }]);
   const client = open();
   expect(await screen.findByText("Caldas")).toBeTruthy();
 

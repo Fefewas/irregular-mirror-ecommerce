@@ -28,6 +28,7 @@ type CategoryFormDialogProps = {
   onOpenChange: (open: boolean) => void;
   category: Category | null;
   onSave: (payload: CategoryInput) => Promise<void>;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 function toForm(category: Category | null): CategoryForm {
@@ -54,6 +55,7 @@ export default function CategoryFormDialog({
   onOpenChange,
   category,
   onSave,
+  onCloseAutoFocus,
 }: CategoryFormDialogProps) {
   const isEdit = Boolean(category);
   const [saving, setSaving] = useState(false);
@@ -95,7 +97,7 @@ export default function CategoryFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">
             {isEdit ? "Editar categoría" : "Nueva categoría"}

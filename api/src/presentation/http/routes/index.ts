@@ -22,7 +22,7 @@ import { createCategoryRoutes } from "./categories";
 import { createOrderRoutes } from "./orders";
 import { createPaymentRoutes } from "./payments";
 import { createProductRoutes } from "./products";
-import { createShippingRateRoutes } from "./shippingRates";
+import { createShippingRoutes } from "./shipping";
 import { createStorageRoutes } from "./storage";
 import { createWebhookRoutes } from "./webhooks";
 
@@ -65,11 +65,7 @@ export function createRouter(deps: HttpDependencies) {
     createPaymentRoutes(createPaymentController(deps.paymentStatusService)),
   );
   router.use(
-    "/shipping-rates",
-    createShippingRateRoutes(
-      createShippingController(deps.shippingService),
-      auth,
-    ),
+    createShippingRoutes(createShippingController(deps.shippingService), auth),
   );
   router.use(
     "/orders",

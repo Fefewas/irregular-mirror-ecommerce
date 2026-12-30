@@ -1,129 +1,155 @@
 import { useId, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { parseShippingCost, type ShippingRate } from "../../../domain/shipping";
-import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { errorMessage } from "../../lib/errorMessage";
-import { formatCOP } from "../../lib/formatCurrency";
+import type {
+  ShippingRate,
+  ShippingSettings,
+  ShippingZoneName,
+  ShippingZoneTariff,
+} from "../../../domain/shipping";
+import NumbersForm, { type NumberField } from "../../components/admin/NumbersForm";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
+import { useShippingConfig } from "../../hooks/useShippingConfig";
 import { useShippingRates } from "../../hooks/useShippingRates";
+import { errorMessage } from "../../lib/errorMessage";
 
-const toText = (cost: number | null) => (cost === null ? "" : String(cost));
-
-type RateRowProps = {
-  rate: ShippingRate;
-  onSave: (department: string, cost: number | null) => Promise<void>;
+const ZONE_LABELS: Record<ShippingZoneName, string> = {
+  urbano: "Urbano",
+  zonal: "Zonal",
+  capital: "Capital",
+  nacional: "Nacional",
+  territorial: "Territorial",
+  especial: "Especial",
 };
+/** Radix no admite una opción con valor vacío. */
+const NO_COVERAGE = "sin-cobertura";
 
-function RateRow({ rate, onSave }: RateRowProps) {
-  const [text, setText] = useState(toText(rate.cost));
-  const [savedCost, setSavedCost] = useState(rate.cost);
+const TARIFF_FIELDS: NumberField<keyof ShippingZoneTariff>[] = [
+  { key: "first_kg", label: "Kilo inicial" },
+  { key: "extra_kg", label: "Kilo adicional" },
+  {
+    key: "heavy_min",
+    label: "Flete mínimo, caja pesada",
+    kind: "optional-pesos",
+  },
+  {
+    key: "heavy_per_kg",
+    label: "Tarifa por kilo, caja pesada",
+    kind: "optional-pesos",
+  },
+];
+
+const SETTINGS_FIELDS: NumberField<keyof ShippingSettings>[] = [
+  {
+    key: "margin_pct",
+    label: "Margen (%)",
+    kind: "decimal",
+    hint: "Se suma al costo. Negativo si la tienda asume una parte; −100 es envío gratis.",
+  },
+  { key: "packing_cost", label: "Empaque por caja" },
+  { key: "rounding", label: "Redondear hacia arriba a" },
+  { key: "insurance_pct", label: "Seguro (% del precio)", kind: "decimal" },
+  { key: "light_insurance_min", label: "Seguro mínimo, caja liviana" },
+  { key: "heavy_insurance_min", label: "Seguro mínimo, caja pesada" },
+  {
+    key: "light_max_kg",
+    label: "Caja liviana hasta (kg)",
+    kind: "decimal",
+    hint: "Por encima de este peso se cobra como caja pesada.",
+  },
+  {
+    key: "light_factor",
+    label: "Factor de volumen, liviana (kg/m³)",
+    kind: "decimal",
+  },
+  {
+    key: "heavy_factor",
+    label: "Factor de volumen, pesada (kg/m³)",
+    kind: "decimal",
+  },
+  { key: "max_side_cm", label: "Lado máximo (cm)", kind: "decimal" },
+  { key: "max_weight_kg", label: "Peso máximo (kg)", kind: "decimal" },
+];
+
+function DepartmentRow({
+  rate,
+  onSave,
+}: {
+  rate: ShippingRate;
+  onSave: (department: string, zone: ShippingZoneName | null) => Promise<void>;
+}) {
+  const id = useId();
   const [saving, setSaving] = useState(false);
 
-  const cost = parseShippingCost(text);
-  // Llegó otra tarifa: se muestra, salvo que haya una edición sin guardar.
-  if (rate.cost !== savedCost) {
-    setSavedCost(rate.cost);
-    if (cost === savedCost) setText(toText(rate.cost));
-  }
-  const invalid = cost === undefined;
-  const id = useId();
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (cost === undefined) return;
+  const save = async (value: string) => {
     setSaving(true);
     try {
-      await onSave(rate.department, cost);
-      toast.success(`Tarifa de ${rate.department} guardada.`);
+      await onSave(
+        rate.department,
+        value === NO_COVERAGE ? null : (value as ShippingZoneName),
+      );
+      toast.success(`Trayecto de ${rate.department} guardado.`);
     } catch (error) {
-      toast.error(errorMessage(error, "No se pudo guardar la tarifa."));
+      toast.error(errorMessage(error, "No se pudo guardar el trayecto."));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <li>
-      <form
-        onSubmit={handleSubmit}
-        className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_10rem_auto] items-center gap-x-3 gap-y-2 p-4"
+    <li className="grid sm:grid-cols-[1fr_10rem] items-center gap-x-3 gap-y-2 p-4">
+      <label htmlFor={id} className="font-body text-sm font-medium">
+        {rate.department}
+      </label>
+      <Select
+        value={rate.zone ?? NO_COVERAGE}
+        disabled={saving}
+        onValueChange={(value) => void save(value)}
       >
-        <div className="col-span-2 sm:col-span-1">
-          <label htmlFor={id} className="font-body text-sm font-medium">
-            {rate.department}
-          </label>
-          <p className="text-xs text-muted-foreground font-body">
-            {rate.cost === null
-              ? "Sin cobertura"
-              : rate.cost === 0
-                ? "Envío gratis"
-                : formatCOP(rate.cost)}
-          </p>
-        </div>
-        <Input
-          id={id}
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="Sin cobertura"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          aria-invalid={invalid}
-          aria-describedby={invalid ? `${id}-error` : undefined}
-          className="rounded-xl"
-        />
-        <Button
-          type="submit"
-          variant="outline"
-          aria-label={`Guardar tarifa de ${rate.department}`}
-          disabled={saving || invalid || cost === rate.cost}
-        >
-          {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-          Guardar
-        </Button>
-        {invalid && (
-          <p
-            id={`${id}-error`}
-            className="col-span-full text-xs text-destructive font-body"
-          >
-            Escribe pesos sin decimales, por ejemplo 25000. Máximo 10.000.000.
-          </p>
-        )}
-      </form>
+        <SelectTrigger id={id} className="rounded-xl">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_COVERAGE}>Sin cobertura</SelectItem>
+          {Object.entries(ZONE_LABELS).map(([zone, label]) => (
+            <SelectItem key={zone} value={zone}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </li>
   );
 }
 
-export default function AdminShipping() {
-  const { rates, unavailable, failed, reloadFailed, updateCost } =
-    useShippingRates();
-  const covered = rates.filter((rate) => rate.cost !== null).length;
+function Destinations() {
+  const { rates, unavailable, failed, updateZone } = useShippingRates();
+  const covered = rates.filter((rate) => rate.zone !== null).length;
 
   return (
-    <div className="p-6 lg:p-10 max-w-3xl mx-auto">
-      <h1 className="font-display text-3xl sm:text-4xl font-semibold text-primary">
-        Envíos
-      </h1>
-      <p className="text-sm text-muted-foreground font-body mt-1 mb-8">
-        Tarifa por pedido, en pesos. Déjala vacía si no envías a ese
-        departamento o escribe 0 para envío gratis.
-        {rates.length > 0 && ` Con cobertura: ${covered} de ${rates.length}.`}
-      </p>
-
-      {reloadFailed && (
-        <p
-          role="alert"
-          className="mb-4 rounded-xl border border-destructive p-4 text-sm text-destructive font-body"
+    <section aria-labelledby="destinos" className="space-y-4">
+      <div>
+        <h2
+          id="destinos"
+          className="font-display text-2xl font-semibold text-primary"
         >
-          No se pudieron actualizar las tarifas y podrían haber cambiado. Guarda
-          lo que tengas escrito y recarga la página.
+          Destinos
+        </h2>
+        <p className="text-sm text-muted-foreground font-body mt-1">
+          Trayecto de Servientrega desde tu ciudad hasta cada departamento. Se
+          guarda al elegirlo.
+          {rates.length > 0 && ` Con cobertura: ${covered} de ${rates.length}.`}
         </p>
-      )}
-
+      </div>
       {unavailable || rates.length === 0 ? (
         <p
           role={failed ? "alert" : "status"}
-          className="py-20 text-center font-body text-muted-foreground"
+          className="py-12 text-center font-body text-muted-foreground"
         >
           {unavailable ??
             "No hay departamentos. Ejecuta la migración de envíos en Supabase."}
@@ -131,10 +157,113 @@ export default function AdminShipping() {
       ) : (
         <ul className="rounded-2xl border border-border bg-card divide-y divide-border">
           {rates.map((rate) => (
-            <RateRow key={rate.department} rate={rate} onSave={updateCost} />
+            <DepartmentRow
+              key={rate.department}
+              rate={rate}
+              onSave={updateZone}
+            />
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+function Formula() {
+  const { config, failed, reloadFailed, updateZone, updateSettings } =
+    useShippingConfig();
+
+  if (!config) {
+    return (
+      <p
+        role={failed ? "alert" : "status"}
+        className="py-12 text-center font-body text-muted-foreground"
+      >
+        {failed
+          ? "No se pudieron cargar las tarifas. Recarga la página; si sigue igual, revisa que la migración de envíos esté ejecutada en Supabase."
+          : "Cargando tarifas y ajustes…"}
+      </p>
+    );
+  }
+
+  return (
+    <>
+      {reloadFailed && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive p-4 text-sm text-destructive font-body"
+        >
+          No se pudieron actualizar las tarifas y podrían haber cambiado. Guarda
+          lo que tengas escrito y recarga la página.
+        </p>
+      )}
+      <section aria-labelledby="tarifas" className="space-y-4">
+        <div>
+          <h2
+            id="tarifas"
+            className="font-display text-2xl font-semibold text-primary"
+          >
+            Tarifas por trayecto
+          </h2>
+          <p className="text-sm text-muted-foreground font-body mt-1">
+            En pesos. Cópialas del tarifario de Servientrega. La tarifa por kilo
+            de caja pesada no está publicada: el valor inicial es una estimación
+            y debes cotizarla. Deja vacíos los dos valores de caja pesada si el
+            trayecto no las admite.
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card divide-y divide-border">
+          {config.zones.map(({ zone, ...tariff }) => (
+            <div key={zone} className="p-4 space-y-3">
+              <h3 className="font-body font-semibold">{ZONE_LABELS[zone]}</h3>
+              <NumbersForm
+                name={`tarifa ${ZONE_LABELS[zone].toLowerCase()}`}
+                fields={TARIFF_FIELDS}
+                values={tariff}
+                onSave={(values) =>
+                  updateZone(zone, values as ShippingZoneTariff)
+                }
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="ajustes" className="space-y-4">
+        <h2
+          id="ajustes"
+          className="font-display text-2xl font-semibold text-primary"
+        >
+          Ajustes del cálculo
+        </h2>
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <NumbersForm
+            name="ajustes del cálculo"
+            fields={SETTINGS_FIELDS}
+            values={config.settings}
+            onSave={(values) => updateSettings(values as ShippingSettings)}
+          />
+        </div>
+      </section>
+    </>
+  );
+}
+
+export default function AdminShipping() {
+  return (
+    <div className="p-6 lg:p-10 max-w-3xl mx-auto space-y-10">
+      <div>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-primary">
+          Envíos
+        </h1>
+        <p className="text-sm text-muted-foreground font-body mt-1">
+          El envío se calcula por caja: cada espejo viaja en la suya y se cobra
+          el mayor entre su peso y el que resulta de sus medidas, según el
+          trayecto. Las medidas de la caja se cargan en cada producto.
+        </p>
+      </div>
+      <Destinations />
+      <Formula />
     </div>
   );
 }

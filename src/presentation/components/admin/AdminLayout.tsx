@@ -2,7 +2,6 @@ import React from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import {
   Package,
-  FolderTree,
   Store,
   LayoutDashboard,
   ShoppingBag,
@@ -17,7 +16,6 @@ import { useServices } from "../../services";
 const navItems = [
   { label: "Resumen", path: "/admin/dashboard", icon: LayoutDashboard },
   { label: "Productos", path: "/admin/productos", icon: Package },
-  { label: "Categorías", path: "/admin/categorias", icon: FolderTree },
   { label: "Pedidos", path: "/admin/pedidos", icon: ShoppingBag },
   { label: "Envíos", path: "/admin/envios", icon: Truck },
 ];

@@ -1,13 +1,12 @@
 import { useParams } from "react-router-dom";
 import { visiblePolicies } from "../content/policies";
-import { formatCOP } from "../lib/formatCurrency";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useShippingRates } from "../hooks/useShippingRates";
 import PageNotFound from "./PageNotFound";
 
-function ShippingRates() {
+function ShippingDestinations() {
   const { rates, unavailable } = useShippingRates();
-  const covered = rates.filter((rate) => rate.cost !== null);
+  const covered = rates.filter((rate) => rate.zone !== null);
 
   if (unavailable || covered.length === 0) {
     return (
@@ -18,31 +17,16 @@ function ShippingRates() {
   }
 
   return (
-    <table className="w-full text-sm font-body">
-      <caption className="text-left text-muted-foreground pb-3">
+    <>
+      <p className="font-body text-muted-foreground">
         Si tu departamento no aparece, todavía no hacemos envíos allí.
-      </caption>
-      <thead>
-        <tr className="border-b border-border">
-          <th scope="col" className="text-left font-medium py-2">
-            Departamento
-          </th>
-          <th scope="col" className="text-right font-medium py-2">
-            Envío
-          </th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-border">
+      </p>
+      <ul className="columns-2 sm:columns-3 list-disc pl-5 space-y-1.5 font-body text-muted-foreground">
         {covered.map((rate) => (
-          <tr key={rate.department}>
-            <td className="py-2">{rate.department}</td>
-            <td className="py-2 text-right">
-              {rate.cost ? formatCOP(rate.cost) : "Gratis"}
-            </td>
-          </tr>
+          <li key={rate.department}>{rate.department}</li>
         ))}
-      </tbody>
-    </table>
+      </ul>
+    </>
   );
 }
 
@@ -94,9 +78,9 @@ export default function Policy() {
       {policy.slug === "envios" && (
         <section className="space-y-3">
           <h2 className="font-display text-2xl font-semibold text-primary">
-            Tarifas por departamento
+            Destinos
           </h2>
-          <ShippingRates />
+          <ShippingDestinations />
         </section>
       )}
     </article>

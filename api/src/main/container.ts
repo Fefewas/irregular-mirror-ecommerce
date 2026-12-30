@@ -18,16 +18,14 @@ import { SupabaseCategoryRepository } from "../infrastructure/persistence/catego
 import { SupabaseOrderRepository } from "../infrastructure/persistence/orderRepository";
 import { SupabasePaymentEmailOutboxRepository } from "../infrastructure/persistence/paymentEmailOutboxRepository";
 import { SupabaseProductRepository } from "../infrastructure/persistence/productRepository";
-import { SupabaseShippingRateRepository } from "../infrastructure/persistence/shippingRateRepository";
+import { SupabaseShippingRepository } from "../infrastructure/persistence/shippingRepository";
 import supabase = require("../infrastructure/persistence/supabaseClient");
 import { SupabaseImageStorage } from "../infrastructure/storage/supabaseImageStorage";
 
 export const categoryRepository = new SupabaseCategoryRepository(supabase);
 export const productRepository = new SupabaseProductRepository(supabase);
 export const orderRepository = new SupabaseOrderRepository(supabase);
-export const shippingRateRepository = new SupabaseShippingRateRepository(
-  supabase,
-);
+export const shippingRepository = new SupabaseShippingRepository(supabase);
 export const paymentEmailOutboxRepository =
   new SupabasePaymentEmailOutboxRepository(supabase);
 
@@ -43,14 +41,17 @@ export const productService = new ProductService(
   productRepository,
   categoryRepository,
 );
-export const shippingService = new ShippingService(shippingRateRepository);
+export const shippingService = new ShippingService(
+  shippingRepository,
+  productRepository,
+);
 export const storageService = new StorageService(
   new SupabaseImageStorage(supabase),
 );
 export const orderService = new OrderService(
   orderRepository,
   productRepository,
-  shippingRateRepository,
+  shippingService,
   createWompiCheckout(env.wompi),
   () => randomBytes(3).toString("hex").toUpperCase(),
 );

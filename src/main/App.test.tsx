@@ -27,6 +27,10 @@ const product: CatalogProduct = {
   dimensions: null,
   material: null,
   weight: null,
+  package_length_cm: null,
+  package_width_cm: null,
+  package_height_cm: null,
+  package_weight_kg: null,
   stock: 3,
   is_featured: true,
   is_active: true,
@@ -34,7 +38,7 @@ const product: CatalogProduct = {
   created_at: "2026-12-01T00:00:00.000Z",
 };
 
-const rate = { department: "Antioquia", cost: null, updated_at: "" };
+const rate = { department: "Antioquia", zone: null, updated_at: "" };
 
 const order: Order = {
   id: "o1",
@@ -98,6 +102,8 @@ beforeEach(() => {
           ? []
           : url.includes("/shipping-rates")
             ? [rate]
+            : url.includes("/shipping-settings")
+              ? { zones: [], settings: {} }
             : [product];
       return Response.json({ success: true, data });
     }),
@@ -139,7 +145,7 @@ describe("rutas de la aplicación", () => {
   it.each([
     ["/admin", "Atención requerida"],
     ["/admin/productos", "Espejo Ola"],
-    ["/admin/categorias", "No hay categorías. Crea la primera."],
+    ["/admin/categorias", "Espejo Ola"],
     ["/admin/pedidos", "IM-1"],
     ["/admin/envios", "Antioquia"],
   ])("renderiza %s con sesión de administrador", async (path, text) => {
@@ -165,6 +171,101 @@ describe("resumen del panel", () => {
     expect(await screen.findByText("IM-1")).toBeTruthy();
     const card = screen.getByRole("link", { name: /Por enviar/ });
     expect(within(card).getByText("1")).toBeTruthy();
+  });
+});
+
+describe("categorías dentro de productos", () => {
+  const category = { id: "c1", name: "Redondos", slug: "redondos" };
+  let categories: (typeof category)[];
+  let saveStatus: number;
+
+  beforeEach(() => {
+    categories = [category];
+    saveStatus = 200;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (!url.includes("/categories")) {
+        return Response.json({
+          success: true,
+          data: [{ ...product, category_id: "c1" }],
+        });
+      }
+      if (init?.method === "POST" && saveStatus !== 200) {
+        return Response.json(
+          { success: false, error: { message: "Ya existe ese slug." } },
+          { status: saveStatus },
+        );
+      }
+      if (init?.method === "POST") {
+        categories = [...categories, { ...JSON.parse(String(init.body)), id: "c2" }];
+      }
+      if (init?.method === "PATCH") {
+        categories = [];
+        return new Response(null, { status: 204 });
+      }
+      return Response.json({ success: true, data: categories });
+    });
+    setAdminToken(fakeToken(3600));
+  });
+
+  async function openCategories() {
+    open("/admin/productos", { retry: false });
+    await screen.findByText("Espejo Ola");
+    await userEvent.click(screen.getByRole("button", { name: "Categorías" }));
+    return screen.findByRole("dialog", { name: "Categorías" });
+  }
+
+  async function create(name: string) {
+    await userEvent.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva categoría" });
+    await userEvent.type(within(form).getAllByRole("textbox")[0], name);
+    await userEvent.click(within(form).getByRole("button", { name: "Crear categoría" }));
+  }
+
+  it("las lista con sus productos y agrega la nueva sin salir del diálogo", async () => {
+    const dialog = await openCategories();
+    expect(within(dialog).getByText("1 producto")).toBeTruthy();
+
+    await create("Ovalados");
+
+    expect(await within(dialog).findByText("Ovalados")).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Nueva categoría" })).toBeNull(),
+    );
+    expect(screen.getByRole("dialog", { name: "Categorías" })).toBeTruthy();
+  });
+
+  it("si la API la rechaza, conserva lo escrito", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    saveStatus = 409;
+    await openCategories();
+    await create("Redondos");
+
+    expect(await screen.findByText("Ya existe ese slug.")).toBeTruthy();
+    expect(screen.getByDisplayValue("Redondos")).toBeTruthy();
+  });
+
+  it("al cerrar el formulario devuelve el foco al botón que lo abrió", async () => {
+    const dialog = await openCategories();
+    const edit = within(dialog).getByRole("button", { name: "Editar Redondos" });
+    await userEvent.click(edit);
+    await screen.findByRole("dialog", { name: "Editar categoría" });
+    await userEvent.keyboard("{Escape}");
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(edit));
+  });
+
+  it("elimina tras confirmar", async () => {
+    const dialog = await openCategories();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Eliminar Redondos" }),
+    );
+    const confirm = await screen.findByRole("alertdialog");
+    await userEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
+
+    expect(
+      await within(dialog).findByText("No hay categorías. Crea la primera."),
+    ).toBeTruthy();
   });
 });
 
@@ -402,25 +503,20 @@ describe("mutaciones administrativas", () => {
     });
   });
 
-  it("guarda la tarifa de un departamento y rechaza valores dudosos", async () => {
+  it("guarda el trayecto de un departamento con sesión", async () => {
+    // Radix Select usa APIs que jsdom no implementa.
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
     open("/admin/envios");
     const user = userEvent.setup();
-    const input = await screen.findByLabelText("Antioquia");
-    const save = screen.getByRole<HTMLButtonElement>("button", {
-      name: "Guardar tarifa de Antioquia",
-    });
-    await user.type(input, "25,5");
-    expect(screen.getByText(/sin decimales/)).toBeTruthy();
-    expect(save.disabled).toBe(true);
+    await user.click(await screen.findByRole("combobox", { name: "Antioquia" }));
+    await user.click(await screen.findByRole("option", { name: "Nacional" }));
 
-    await user.clear(input);
-    await user.type(input, "25.000");
-    await user.click(save);
-    expect(await screen.findByText("Tarifa de Antioquia guardada.")).toBeTruthy();
+    expect(await screen.findByText("Trayecto de Antioquia guardado.")).toBeTruthy();
     expect(lastMutation()).toMatchObject({
       url: "http://api.test/api/shipping-rates/Antioquia",
       method: "PUT",
-      body: { cost: 25000 },
+      body: { zone: "nacional" },
       authorization: expect.stringMatching(/^Bearer /),
     });
   });

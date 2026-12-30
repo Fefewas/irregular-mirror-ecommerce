@@ -14,13 +14,10 @@ import {
   type OrderRow,
   type OrderStatus,
 } from "../domain/order";
-import { resolveShippingCost } from "../domain/shipping";
-import type {
-  OrderRepository,
-  ProductRepository,
-  ShippingRateRepository,
-} from "./ports/repositories";
+import { assertExpectedShippingCost } from "../domain/shipping";
+import type { OrderRepository, ProductRepository } from "./ports/repositories";
 import type { CheckoutProvider } from "./ports/services";
+import type { ShippingService } from "./shippingService";
 
 function orderNotFound(): DomainError {
   return new DomainError(404, "ORDER_NOT_FOUND", "Pedido no encontrado.");
@@ -30,7 +27,7 @@ export class OrderService {
   constructor(
     private readonly orders: OrderRepository,
     private readonly products: ProductRepository,
-    private readonly shippingRates: ShippingRateRepository,
+    private readonly shipping: ShippingService,
     private readonly checkout: CheckoutProvider,
     private readonly randomSuffix: () => string,
   ) {}
@@ -71,10 +68,12 @@ export class OrderService {
     const { lines, subtotal } = priceOrderLines(data.items, productsById);
     assertExpectedSubtotal(subtotal, data.expected_subtotal);
 
-    const shippingCost = resolveShippingCost(
-      await this.shippingRates.findByDepartment(data.shipping_department),
-      data.expected_shipping_cost,
+    const shippingCost = await this.shipping.quoteProducts(
+      data.shipping_department,
+      quantities,
+      productsById,
     );
+    assertExpectedShippingCost(shippingCost, data.expected_shipping_cost);
     const total = subtotal + shippingCost;
     const now = new Date();
     const orderNumber = formatOrderNumber(now, this.randomSuffix());

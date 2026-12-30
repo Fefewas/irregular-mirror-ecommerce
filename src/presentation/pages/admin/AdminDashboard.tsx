@@ -352,14 +352,6 @@ export default function AdminDashboard() {
           </Link>
 
           <Link
-            to="/admin/categorias"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-border text-sm font-body font-medium hover:bg-secondary"
-          >
-            <Plus className="w-4 h-4" />
-            Nueva categoría
-          </Link>
-
-          <Link
             to="/admin/pedidos"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-border text-sm font-body font-medium hover:bg-secondary"
           >

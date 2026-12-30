@@ -24,12 +24,18 @@ const product = {
   images: [],
 } as Partial<Product> as Product;
 
-let rates: { department: string; cost: number | null }[];
+let rates: { department: string; zone: string | null }[];
+/** Responde a cada cotización de envío. */
+let quote: (department: string) => Response;
+const quoted = (cost: number) => Response.json({ success: true, data: { cost } });
 let catalog: Product[];
 
-/** Las tarifas y el catálogo se leen en cada consulta; `order` responde al crear el pedido. */
+/** Los destinos y el catálogo se leen en cada consulta; `order` responde al crear el pedido. */
 function stubApi(order?: () => Response, { catalogFails = false } = {}) {
-  const fetchMock = vi.fn<typeof fetch>(async (input) => {
+  const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+    if (String(input).endsWith("/shipping-quote")) {
+      return quote(JSON.parse(String(init?.body)).department);
+    }
     if (String(input).includes("/products")) {
       return catalogFails
         ? Response.json({}, { status: 500 })
@@ -50,6 +56,10 @@ function renderCheckout() {
     </MemoryRouter>,
   );
 }
+
+/** Pedidos enviados a la API, sin contar las cotizaciones. */
+const orderRequests = (fetchMock: ReturnType<typeof stubApi>) =>
+  fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/orders"));
 
 const payButton = () =>
   screen.getByRole<HTMLButtonElement>("button", { name: "Ir a pagar" });
@@ -80,6 +90,7 @@ async function fillAndSubmit(
   }
   await chooseDepartment("Antioquia");
   await user.click(screen.getByRole("checkbox", { name: /Autorizo/ }));
+  await vi.waitFor(() => expect(payButton().disabled).toBe(false));
   await user.click(payButton());
   return { fetchMock, openPayment };
 }
@@ -87,10 +98,11 @@ async function fillAndSubmit(
 beforeEach(() => {
   catalog = [product];
   rates = [
-    { department: "Antioquia", cost: 25000 },
-    { department: "Caldas", cost: 0 },
-    { department: "Vaupés", cost: null },
+    { department: "Antioquia", zone: "nacional" },
+    { department: "Caldas", zone: "nacional" },
+    { department: "Vaupés", zone: null },
   ];
+  quote = (department) => quoted(department === "Caldas" ? 0 : 25000);
   // Radix Select usa APIs que jsdom no implementa.
   Element.prototype.hasPointerCapture = () => false;
   Element.prototype.scrollIntoView = () => {};
@@ -152,10 +164,8 @@ describe("Checkout", () => {
 
     await vi.waitFor(() => expect(openPayment).toHaveBeenCalledOnce());
     expect(openPayment.mock.calls[0][0]).toEqual(wompi);
-    const request = fetchMock.mock.calls.find(
-      ([, init]) => init?.method === "POST",
-    );
-    const body = JSON.parse(String(request?.[1]?.body));
+    const [request] = orderRequests(fetchMock);
+    const body = JSON.parse(String(request[1]?.body));
     expect(body).toMatchObject({
       shipping_department: "Antioquia",
       expected_shipping_cost: 25000,
@@ -189,11 +199,11 @@ describe("Checkout", () => {
     expect(screen.getByText("Total sin envío")).toBeTruthy();
 
     await chooseDepartment("Antioquia");
-    expect(screen.getByText(/125\.000/)).toBeTruthy();
+    expect(await screen.findByText(/125\.000/)).toBeTruthy();
     expect(payButton().disabled).toBe(false);
 
     await chooseDepartment("Caldas");
-    expect(screen.getByText("Gratis")).toBeTruthy();
+    expect(await screen.findByText("Gratis")).toBeTruthy();
   });
 
   it("no crea el pedido sin autorizar el uso de datos", async () => {
@@ -205,8 +215,9 @@ describe("Checkout", () => {
     expect(consent.checked).toBe(false);
     expect(consent.required).toBe(true);
 
+    await vi.waitFor(() => expect(payButton().disabled).toBe(false));
     await userEvent.click(payButton());
-    expect(fetchMock.mock.calls.some(([, i]) => i?.method === "POST")).toBe(false);
+    expect(orderRequests(fetchMock)).toHaveLength(0);
   });
 
   it("bloquea el pago si la política de datos no está publicada", async () => {
@@ -224,7 +235,7 @@ describe("Checkout", () => {
   });
 
   it("no ofrece los departamentos sin cobertura", async () => {
-    rates = [{ department: "Vaupés", cost: null }];
+    rates = [{ department: "Vaupés", zone: null }];
     services.cart.add(product, 1);
     renderCheckout();
     expect(
@@ -233,7 +244,7 @@ describe("Checkout", () => {
     expect(payButton().disabled).toBe(true);
   });
 
-  it("si no cargan las tarifas bloquea el pago y permite reintentar", async () => {
+  it("si no cargan los destinos bloquea el pago y permite reintentar", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Response.json({}, { status: 500 })),
@@ -260,6 +271,60 @@ describe("Checkout", () => {
     expect(await screen.findByText(/Elige el departamento/)).toBeTruthy();
   });
 
+  it("cotiza con el departamento y las cantidades del carrito", async () => {
+    const fetchMock = stubApi();
+    services.cart.add(product, 3);
+    renderCheckout();
+    await chooseDepartment("Antioquia");
+    await screen.findByText(/325\.000/);
+
+    const [, init] = fetchMock.mock.calls.find(([url]) =>
+      String(url).endsWith("/shipping-quote"),
+    )!;
+    expect(JSON.parse(String(init?.body))).toEqual({
+      department: "Antioquia",
+      items: [{ product_id: "p1", quantity: 3 }],
+    });
+  });
+
+  it("no deja pagar mientras calcula el envío", async () => {
+    let answer: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => (answer = resolve));
+    const fetchMock = stubApi();
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith("/shipping-quote") ? pending : respond(input, init),
+    );
+    services.cart.add(product, 1);
+    renderCheckout();
+    await chooseDepartment("Antioquia");
+    expect(screen.getByText("Calculando el envío…")).toBeTruthy();
+    expect(payButton().disabled).toBe(true);
+
+    answer(quoted(25000));
+    await vi.waitFor(() => expect(payButton().disabled).toBe(false));
+  });
+
+  it("si no se puede calcular el envío dice por qué y permite reintentar", async () => {
+    quote = () =>
+      Response.json(
+        { error: { message: "No podemos calcular en línea el envío de Espejo Ola." } },
+        { status: 409 },
+      );
+    services.cart.add(product, 1);
+    renderCheckout();
+    await chooseDepartment("Antioquia");
+    expect(await screen.findByText(/No podemos calcular en línea/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: store.email })).toBeTruthy();
+    expect(payButton().disabled).toBe(true);
+
+    quote = () => quoted(25000);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Volver a calcular el envío" }),
+    );
+    await vi.waitFor(() => expect(payButton().disabled).toBe(false));
+  });
+
   it("libera el botón de pago si se cae la conexión", async () => {
     await fillAndSubmit(() => {
       onlineManager.setOnline(false);
@@ -270,9 +335,9 @@ describe("Checkout", () => {
     await vi.waitFor(() => expect(payButton().disabled).toBe(false));
   });
 
-  it("si la tarifa cambió muestra el nuevo total antes de reintentar", async () => {
+  it("si el envío cambió muestra el nuevo total antes de reintentar", async () => {
     await fillAndSubmit(() => {
-      rates = [{ department: "Antioquia", cost: 40000 }];
+      quote = () => quoted(40000);
       return Response.json(
         { error: { message: "El costo de envío cambió." } },
         { status: 409 },
@@ -295,8 +360,7 @@ describe("Checkout", () => {
     expect(openPayment).not.toHaveBeenCalled();
 
     await userEvent.click(payButton());
-    const posts = () =>
-      fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+    const posts = () => orderRequests(fetchMock);
     await vi.waitFor(() => expect(posts()).toHaveLength(2));
     expect(JSON.parse(String(posts()[1][1]?.body)).expected_subtotal).toBe(240000);
   });

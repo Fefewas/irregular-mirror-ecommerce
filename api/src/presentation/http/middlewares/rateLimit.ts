@@ -30,3 +30,11 @@ export function paymentStatusLimiter() {
     limit: 30,
   });
 }
+
+/** El checkout cotiza al cambiar de departamento; varias personas pueden compartir IP. */
+export function shippingQuoteLimiter() {
+  return limiter("Demasiadas consultas. Espera un momento.", {
+    windowMs: 60_000,
+    limit: 60,
+  });
+}
