@@ -14,6 +14,10 @@ export type OrderStatus =
   | "entregado"
   | "cancelado";
 
+export function isDispatched(order: { status: OrderStatus }): boolean {
+  return order.status === "enviado" || order.status === "entregado";
+}
+
 export type OrderLineItemInput = {
   product_id: string;
   quantity: number;
@@ -67,6 +71,12 @@ export type OrderRow = {
   total: number;
   created_at: string;
   stock_shortage?: boolean;
+  carrier?: string | null;
+  tracking_number?: string | null;
+  /** La pone la base de datos al pasar a «enviado». */
+  shipped_at?: string | null;
+  /** Solo para el administrador. */
+  admin_notes?: string | null;
   data_policy_accepted_at?: string | null;
   data_policy_version?: string | null;
 };
@@ -89,6 +99,9 @@ export type OrderInsert = {
   shipping_cost: number;
   total: number;
   created_at?: string;
+  carrier?: string | null;
+  tracking_number?: string | null;
+  admin_notes?: string | null;
   data_policy_accepted_at?: string | null;
   data_policy_version?: string | null;
 };
@@ -100,9 +113,20 @@ export type OrderPaymentUpdate = Pick<
   "payment_reference" | "payment_status" | "status"
 >;
 
-export type UpdateOrderStatusInput = {
+/** Transportadora y guía con las que se despacha. null borra la anterior. */
+export type OrderShipment = {
+  carrier?: string | null;
+  tracking_number?: string | null;
+};
+
+export type UpdateOrderStatusInput = OrderShipment & {
   status: OrderStatus;
 };
+
+/** Datos que el administrador edita sin cambiar el estado. */
+export type UpdateOrderDetailsInput = Partial<
+  Pick<OrderRow, "carrier" | "tracking_number" | "admin_notes">
+>;
 
 export type CreateOrderResult = {
   order: OrderRow;

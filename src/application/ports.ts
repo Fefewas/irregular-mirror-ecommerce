@@ -12,6 +12,8 @@ import type {
   CreateOrderInput,
   CreateOrderResult,
   Order,
+  OrderDetailsInput,
+  OrderShipment,
   OrderStatus,
   ShippingDetails,
 } from "../domain/order";
@@ -32,7 +34,8 @@ export interface ProductGateway {
   /** null si no existe o está inactivo. */
   findBySlug(slug: string): Promise<CatalogProduct | null>;
   create(data: ProductInput): Promise<Product>;
-  update(id: string, data: ProductInput): Promise<Product>;
+  /** Solo cambia los campos que se envían. */
+  update(id: string, data: Partial<ProductInput>): Promise<Product>;
   remove(id: string): Promise<void>;
   /** Sube una imagen y devuelve su URL pública. */
   uploadImage(file: File): Promise<string>;
@@ -48,7 +51,13 @@ export interface CategoryGateway {
 export interface OrderGateway {
   list(): Promise<Order[]>;
   create(data: CreateOrderInput): Promise<CreateOrderResult>;
-  updateStatus(id: string, status: OrderStatus): Promise<Order>;
+  /** Al enviar, la guía se guarda junto con el estado. */
+  updateStatus(
+    id: string,
+    status: OrderStatus,
+    shipment?: OrderShipment,
+  ): Promise<Order>;
+  updateDetails(id: string, details: OrderDetailsInput): Promise<Order>;
 }
 
 export interface ShippingGateway {

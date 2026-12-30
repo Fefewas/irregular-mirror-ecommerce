@@ -9,6 +9,7 @@ process.env.JWT_SECRET = "test-only-secret";
 process.env.JWT_EXPIRES_IN = "1h";
 process.env.ADMIN_USERNAME = "test-admin";
 process.env.ADMIN_PASSWORD = "test-password";
+process.env.ADMIN_NOTIFICATION_EMAIL = "ventas@example.com";
 process.env.WOMPI_BASE_URL = "https://sandbox.example.invalid/v1";
 process.env.WOMPI_PUBLIC_KEY = "test-only-public-key";
 process.env.WOMPI_PRIVATE_KEY = "test-only-private-key";
@@ -511,6 +512,134 @@ test("payment email escapes customer-controlled HTML", async () => {
     assert.match(sentMessage, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;&amp;/);
     assert.equal(sentMessage.includes("<img"), false);
   } finally {
+    emailService.sendEmail = originalSend;
+  }
+});
+
+test("each outbox event sends its own email", async () => {
+  const originalClaim = paymentEmailOutboxRepository.claimPending;
+  const originalMarkSent = paymentEmailOutboxRepository.markSent;
+  const originalFind = orderRepository.findById;
+  const originalSend = emailService.sendEmail;
+  const types = ["payment_approved", "order_shipped", "sale_alert"] as const;
+  const sent: Array<{ to: string; subject: string; html: string }> = [];
+  const marked: string[] = [];
+  paymentEmailOutboxRepository.claimPending = async () =>
+    types.map((event_type) => ({
+      id: event_type,
+      order_id: "order-1",
+      event_type,
+      status: "processing",
+      attempts: 1,
+      next_attempt_at: "2026-12-27T00:00:00.000Z",
+      locked_until: null,
+      sent_at: null,
+      last_error: null,
+      created_at: "2026-12-27T00:00:00.000Z",
+      updated_at: "2026-12-27T00:00:00.000Z",
+    }));
+  paymentEmailOutboxRepository.markSent = async (id) => {
+    marked.push(id);
+  };
+  orderRepository.findById = async () => ({
+    ...order,
+    status: "enviado",
+    carrier: "Servientrega",
+    tracking_number: "<b>2100001</b>",
+    stock_shortage: true,
+    items: [
+      {
+        product_id: "p1",
+        product_name: "Espejo <Ola>",
+        quantity: 2,
+        price: 1,
+        image_url: null,
+      },
+    ],
+  });
+  emailService.sendEmail = async (to, subject, html) => {
+    sent.push({ to, subject, html });
+  };
+
+  try {
+    await paymentEmailOutboxService.processPending();
+    assert.deepEqual(marked, [...types]);
+    const [approved, shipped, alert] = sent;
+    assert.ok(approved && shipped && alert);
+    assert.equal(approved.to, order.customer_email);
+    assert.match(approved.subject, /Pago confirmado/);
+    assert.equal(shipped.to, order.customer_email);
+    assert.match(shipped.html, /&lt;b&gt;2100001&lt;\/b&gt;/);
+    assert.equal(alert.to, "ventas@example.com");
+    assert.match(alert.html, /2 × Espejo &lt;Ola&gt;/);
+    assert.match(alert.html, /No había inventario suficiente/);
+  } finally {
+    paymentEmailOutboxRepository.claimPending = originalClaim;
+    paymentEmailOutboxRepository.markSent = originalMarkSent;
+    orderRepository.findById = originalFind;
+    emailService.sendEmail = originalSend;
+  }
+});
+
+test("without an admin address the sale alert is skipped, not failed", async () => {
+  const { EmailService } = require("../dist/infrastructure/email/emailService");
+  const service = new EmailService({ adminRecipient: " " });
+  await service.sendSaleAlert(order);
+  // El correo al cliente sí exige la configuración.
+  await assert.rejects(service.sendOrderShipped(order));
+});
+
+test("a shipping notice is discarded when the order is no longer shipped", async () => {
+  const originalClaim = paymentEmailOutboxRepository.claimPending;
+  const originalMarkSent = paymentEmailOutboxRepository.markSent;
+  const originalDiscard = paymentEmailOutboxRepository.discard;
+  const originalFind = orderRepository.findById;
+  const originalSend = emailService.sendEmail;
+  const outcome: string[] = [];
+  let status: typeof order.status = "cancelado";
+  paymentEmailOutboxRepository.claimPending = async () => [
+    {
+      id: "outbox-3",
+      order_id: "order-1",
+      event_type: "order_shipped",
+      status: "processing",
+      attempts: 2,
+      next_attempt_at: "2026-12-27T00:00:00.000Z",
+      locked_until: null,
+      sent_at: null,
+      last_error: null,
+      created_at: "2026-12-27T00:00:00.000Z",
+      updated_at: "2026-12-27T00:00:00.000Z",
+    },
+  ];
+  paymentEmailOutboxRepository.markSent = async () => {
+    outcome.push("marked");
+  };
+  paymentEmailOutboxRepository.discard = async (id) => {
+    outcome.push(`discarded ${id}`);
+  };
+  orderRepository.findById = async () => ({ ...order, status });
+  emailService.sendEmail = async () => {
+    outcome.push("sent");
+  };
+
+  try {
+    for (status of ["cancelado", "pagado", "enviado", "entregado"] as const) {
+      await paymentEmailOutboxService.processPending();
+    }
+    assert.deepEqual(outcome, [
+      "discarded outbox-3",
+      "discarded outbox-3",
+      "sent",
+      "marked",
+      "sent",
+      "marked",
+    ]);
+  } finally {
+    paymentEmailOutboxRepository.claimPending = originalClaim;
+    paymentEmailOutboxRepository.markSent = originalMarkSent;
+    paymentEmailOutboxRepository.discard = originalDiscard;
+    orderRepository.findById = originalFind;
     emailService.sendEmail = originalSend;
   }
 });

@@ -20,6 +20,9 @@ const navItems = [
   { label: "Envíos", path: "/admin/envios", icon: Truck },
 ];
 
+const mobileItem =
+  "my-1 flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg font-body text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 export default function AdminLayout() {
   const location = useLocation();
   const { session } = useServices();
@@ -46,7 +49,7 @@ export default function AdminLayout() {
             Panel administrativo
           </p>
         </div>
-        <nav className="flex-1 p-4 space-y-1">
+        <nav aria-label="Panel" className="flex-1 p-4 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = location.pathname.startsWith(item.path);
@@ -54,6 +57,7 @@ export default function AdminLayout() {
               <Link
                 key={item.path}
                 to={item.path}
+                aria-current={active ? "page" : undefined}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-body text-sm transition-colors ${
                   active
                     ? "bg-primary text-primary-foreground"
@@ -86,39 +90,36 @@ export default function AdminLayout() {
       </aside>
 
       {/* Mobile top bar */}
-      <div className="lg:hidden fixed top-0 inset-x-0 z-30 bg-card border-b border-border flex items-center justify-between px-4 h-14">
-        <span className="font-display text-lg font-semibold text-primary">
-          Admin
-        </span>
-        <div className="flex gap-1">
+      <div className="lg:hidden fixed top-0 inset-x-0 z-30 bg-card border-b border-border flex items-stretch h-16 px-1">
+        <nav aria-label="Panel" className="flex flex-1 min-w-0">
           {navItems.map((item) => {
-            const Icon = item.icon;
             const active = location.pathname.startsWith(item.path);
             return (
               <Link
                 key={item.path}
                 to={item.path}
-                aria-label={item.label}
                 aria-current={active ? "page" : undefined}
-                className={`p-2 rounded-lg ${active ? "bg-primary text-primary-foreground" : "text-foreground"}`}
+                className={`${mobileItem} ${active ? "bg-primary text-primary-foreground" : "text-foreground"}`}
               >
-                <Icon className="w-5 h-5" />
+                <item.icon className="w-5 h-5" aria-hidden="true" />
+                {item.label}
               </Link>
             );
           })}
-          <button
-            type="button"
-            onClick={logout}
-            aria-label="Cerrar sesión"
-            className="p-2 rounded-lg text-foreground"
-          >
-            <LogOut className="w-5 h-5" />
-          </button>
-        </div>
+        </nav>
+        <button
+          type="button"
+          onClick={logout}
+          aria-label="Salir: cerrar sesión"
+          className={`${mobileItem} flex-none px-2 text-muted-foreground`}
+        >
+          <LogOut className="w-5 h-5" aria-hidden="true" />
+          Salir
+        </button>
       </div>
 
       {/* Content */}
-      <main className="flex-1 min-w-0 pt-14 lg:pt-0">
+      <main className="flex-1 min-w-0 pt-16 lg:pt-0">
         <PageBoundary>
           <Outlet />
         </PageBoundary>

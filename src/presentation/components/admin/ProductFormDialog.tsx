@@ -23,6 +23,7 @@ import { useDraft } from "../../hooks/useDraft";
 import { slugify } from "../../../domain/slugify";
 import { errorMessage } from "../../lib/errorMessage";
 import { useServices } from "../../services";
+import ProductImagesField, { IMAGE_URL_ID } from "./ProductImagesField";
 import type { Category, Product, ProductInput, ProductShape } from "../../../domain/catalog";
 
 const SHAPES: ProductShape[] = [
@@ -31,6 +32,13 @@ const SHAPES: ProductShape[] = [
   "oversized",
   "clásico",
 ];
+
+const SECTION = "min-w-0 space-y-4 rounded-xl border border-border p-4";
+const LEGEND = "px-1 text-sm font-semibold text-primary";
+
+function isWebUrl(text: string): boolean {
+  return URL.canParse(text) && /^https?:$/.test(new URL(text).protocol);
+}
 
 /** Caja lista para enviar: con esto y el destino se calcula el envío. */
 const PACKAGE_FIELDS = [
@@ -50,7 +58,9 @@ type ProductForm = PackageForm & {
   price: number | string;
   compare_at_price: number | string;
   category_id: string;
-  images: string;
+  images: string[];
+  /** Dirección de foto escrita y aún sin agregar; no se envía. */
+  imageUrl: string;
   shape: ProductShape;
   dimensions: string;
   material: string;
@@ -64,8 +74,11 @@ type ProductFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   product: Product | null;
+  /** Al crear: datos de partida, para duplicar un producto. */
+  template?: Product | null;
   categories: Category[];
   onSave: (payload: ProductInput) => Promise<void>;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 function toForm(product: Product | null): ProductForm {
@@ -78,7 +91,8 @@ function toForm(product: Product | null): ProductForm {
       price: "",
       compare_at_price: "",
       category_id: "",
-      images: "",
+      images: [],
+      imageUrl: "",
       shape: "orgánico",
       dimensions: "",
       material: "",
@@ -100,7 +114,8 @@ function toForm(product: Product | null): ProductForm {
     price: product.price ?? "",
     compare_at_price: product.compare_at_price ?? "",
     category_id: product.category_id || "",
-    images: (product.images || []).join("\n"),
+    images: [...new Set(product.images ?? [])],
+    imageUrl: "",
     shape: product.shape || "orgánico",
     dimensions: product.dimensions || "",
     material: product.material || "",
@@ -119,15 +134,18 @@ export default function ProductFormDialog({
   open,
   onOpenChange,
   product,
+  template = null,
   categories,
   onSave,
+  onCloseAutoFocus,
 }: ProductFormDialogProps) {
   const isEdit = Boolean(product);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useDraft(product, open, toForm);
+  const [form, setForm] = useDraft(product ?? template, open, toForm);
   const { products } = useServices();
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [urlError, setUrlError] = useState("");
   // Cambia al abrir, cerrar o cambiar de producto: una subida que termine tarde
   // no debe caer en otro formulario.
   const draftId = useRef(0);
@@ -136,8 +154,9 @@ export default function ProductFormDialog({
       draftId.current += 1;
       setUploading(false);
       setUploadError("");
+      setUrlError("");
     },
-    [product, open],
+    [product, template, open],
   );
 
   const handleFiles = async (input: HTMLInputElement) => {
@@ -153,7 +172,7 @@ export default function ProductFormDialog({
         if (draft !== draftId.current) return;
         setForm((prev) => ({
           ...prev,
-          images: [prev.images.trim(), url].filter(Boolean).join("\n"),
+          images: [...prev.images, url],
         }));
       } catch (error) {
         if (draft !== draftId.current) return;
@@ -172,14 +191,36 @@ export default function ProductFormDialog({
       return next;
     });
 
+  /** Las fotos con la dirección escrita incluida; null si no es válida. */
+  const imagesWithUrl = (typed: string): string[] | null => {
+    const url = typed.trim();
+    if (!url) return form.images;
+    if (!isWebUrl(url)) {
+      setUrlError("Escribe una dirección completa, como https://…");
+      document.getElementById(IMAGE_URL_ID)?.focus();
+      return null;
+    }
+    setUrlError("");
+    return [...new Set([...form.images, url])];
+  };
+
+  const addUrl = () => {
+    const images = imagesWithUrl(form.imageUrl);
+    if (images) setForm((prev) => ({ ...prev, images, imageUrl: "" }));
+  };
+
   // Una caja a medias no sirve para cotizar: van las cuatro medidas o ninguna.
   const packageStarted = PACKAGE_FIELDS.some(({ key }) => form[key] !== "");
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const { imageUrl, ...fields } = form;
+    const images = imagesWithUrl(imageUrl);
+    if (!images) return;
     setSaving(true);
     const payload: ProductInput = {
-      ...form,
+      ...fields,
+      images,
       category_id: form.category_id || null,
       price: Number(form.price) || 0,
       compare_at_price: form.compare_at_price
@@ -191,10 +232,6 @@ export default function ProductFormDialog({
       package_height_cm: Number(form.package_height_cm) || null,
       package_weight_kg: Number(form.package_weight_kg) || null,
       stock: Number(form.stock) || 0,
-      images: form.images
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean),
     };
     // Al editar, el stock solo viaja si se cambió.
     if (product) {
@@ -210,165 +247,187 @@ export default function ProductFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent
+        className="max-w-2xl max-h-[90vh] overflow-y-auto"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">
             {isEdit ? "Editar producto" : "Nuevo producto"}
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <Label>Nombre *</Label>
-              <Input
-                required
-                value={form.name}
-                onChange={(e) => set("name", e.target.value)}
-                className="mt-1.5"
-              />
+          <fieldset className={SECTION}>
+            <legend className={LEGEND}>Datos básicos</legend>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="product-name">Nombre *</Label>
+                <Input
+                  id="product-name"
+                  required
+                  value={form.name}
+                  onChange={(e) => set("name", e.target.value)}
+                  className="mt-1.5"
+                />
+              </div>
+              <div>
+                <Label htmlFor="product-slug">Dirección en la tienda (slug) *</Label>
+                <Input
+                  id="product-slug"
+                  required
+                  value={form.slug}
+                  onChange={(e) => set("slug", e.target.value)}
+                  className="mt-1.5"
+                />
+              </div>
             </div>
-            <div>
-              <Label>Slug *</Label>
-              <Input
-                required
-                value={form.slug}
-                onChange={(e) => set("slug", e.target.value)}
-                className="mt-1.5"
-              />
-            </div>
-          </div>
 
-          <div>
-            <Label>Descripción corta</Label>
-            <Input
-              value={form.short_description}
-              onChange={(e) => set("short_description", e.target.value)}
-              className="mt-1.5"
-              maxLength={120}
-            />
-          </div>
+            <div>
+              <Label htmlFor="product-short-description">Descripción corta</Label>
+              <Input
+                id="product-short-description"
+                value={form.short_description}
+                onChange={(e) => set("short_description", e.target.value)}
+                className="mt-1.5"
+                maxLength={120}
+              />
+            </div>
 
-          <div>
-            <Label>Descripción detallada</Label>
-            <Textarea
-              value={form.description}
-              onChange={(e) => set("description", e.target.value)}
-              className="mt-1.5"
-              rows={4}
-            />
-          </div>
+            <div>
+              <Label htmlFor="product-description">Descripción detallada</Label>
+              <Textarea
+                id="product-description"
+                value={form.description}
+                onChange={(e) => set("description", e.target.value)}
+                className="mt-1.5"
+                rows={4}
+              />
+            </div>
 
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div>
-              <Label>Precio (COP) *</Label>
-              <Input
-                required
-                type="number"
-                min="0"
-                value={form.price}
-                onChange={(e) => set("price", e.target.value)}
-                className="mt-1.5"
-              />
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="product-category-id">Categoría</Label>
+                <Select
+                  value={form.category_id}
+                  onValueChange={(v) => set("category_id", v)}
+                >
+                  <SelectTrigger id="product-category-id" className="mt-1.5">
+                    <SelectValue placeholder="Sin categoría" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="product-shape">Forma</Label>
+                <Select value={form.shape} onValueChange={(v) => set("shape", v as ProductShape)}>
+                  <SelectTrigger id="product-shape" className="mt-1.5">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SHAPES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div>
-              <Label>Precio anterior</Label>
-              <Input
-                type="number"
-                min="0"
-                value={form.compare_at_price}
-                onChange={(e) => set("compare_at_price", e.target.value)}
-                className="mt-1.5"
-              />
-            </div>
-            <div>
-              <Label>Stock</Label>
-              <Input
-                type="number"
-                min="0"
-                value={form.stock}
-                onChange={(e) => set("stock", e.target.value)}
-                className="mt-1.5"
-              />
-            </div>
-          </div>
 
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <Label>Categoría</Label>
-              <Select
-                value={form.category_id}
-                onValueChange={(v) => set("category_id", v)}
-              >
-                <SelectTrigger className="mt-1.5">
-                  <SelectValue placeholder="Sin categoría" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div>
+                <Label htmlFor="product-dimensions">Dimensiones</Label>
+                <Input
+                  id="product-dimensions"
+                  value={form.dimensions}
+                  onChange={(e) => set("dimensions", e.target.value)}
+                  className="mt-1.5"
+                  placeholder="80cm x 60cm"
+                />
+              </div>
+              <div>
+                <Label htmlFor="product-material">Material</Label>
+                <Input
+                  id="product-material"
+                  value={form.material}
+                  onChange={(e) => set("material", e.target.value)}
+                  className="mt-1.5"
+                />
+              </div>
+              <div>
+                <Label htmlFor="product-weight">Peso (kg)</Label>
+                <Input
+                  id="product-weight"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  value={form.weight}
+                  onChange={(e) => set("weight", e.target.value)}
+                  className="mt-1.5"
+                />
+              </div>
             </div>
-            <div>
-              <Label>Forma</Label>
-              <Select value={form.shape} onValueChange={(v) => set("shape", v as ProductShape)}>
-                <SelectTrigger className="mt-1.5">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SHAPES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          </fieldset>
 
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div>
-              <Label>Dimensiones</Label>
-              <Input
-                value={form.dimensions}
-                onChange={(e) => set("dimensions", e.target.value)}
-                className="mt-1.5"
-                placeholder="80cm x 60cm"
-              />
+          <fieldset className={SECTION}>
+            <legend className={LEGEND}>Precio e inventario</legend>
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div>
+                <Label htmlFor="product-price">Precio (COP) *</Label>
+                <Input
+                  id="product-price"
+                  required
+                  type="number"
+                  min="0"
+                  value={form.price}
+                  onChange={(e) => set("price", e.target.value)}
+                  className="mt-1.5"
+                />
+              </div>
+              <div>
+                <Label htmlFor="product-compare-at-price">Precio anterior</Label>
+                <Input
+                  id="product-compare-at-price"
+                  type="number"
+                  min="0"
+                  value={form.compare_at_price}
+                  onChange={(e) => set("compare_at_price", e.target.value)}
+                  className="mt-1.5"
+                />
+              </div>
+              <div>
+                <Label htmlFor="product-stock">Stock</Label>
+                <Input
+                  id="product-stock"
+                  type="number"
+                  min="0"
+                  value={form.stock}
+                  onChange={(e) => set("stock", e.target.value)}
+                  className="mt-1.5"
+                />
+              </div>
             </div>
-            <div>
-              <Label>Material</Label>
-              <Input
-                value={form.material}
-                onChange={(e) => set("material", e.target.value)}
-                className="mt-1.5"
-              />
-            </div>
-            <div>
-              <Label>Peso (kg)</Label>
-              <Input
-                type="number"
-                min="0"
-                step="0.1"
-                value={form.weight}
-                onChange={(e) => set("weight", e.target.value)}
-                className="mt-1.5"
-              />
-            </div>
-          </div>
+          </fieldset>
 
-          <fieldset aria-describedby="product-package-help">
-            <legend className="text-sm font-medium">Caja para envío</legend>
+          <fieldset
+            aria-describedby="product-package-help"
+            className={SECTION}
+          >
+            <legend className={LEGEND}>Caja para envío</legend>
             <p
               id="product-package-help"
-              className="mt-1 text-xs text-muted-foreground"
+              className="text-xs text-muted-foreground"
             >
               Medidas del espejo ya empacado. Sin ellas no se puede calcular el
               envío ni comprar el producto en línea.
             </p>
-            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 items-end gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 items-end gap-4">
               {PACKAGE_FIELDS.map(({ key, label }) => (
                 <div key={key}>
                   <Label htmlFor={key}>{label}</Label>
@@ -387,46 +446,25 @@ export default function ProductFormDialog({
             </div>
           </fieldset>
 
-          <div>
-            <Label htmlFor="product-images">Imágenes (una URL por línea)</Label>
-            <Textarea
-              id="product-images"
-              value={form.images}
-              onChange={(e) => set("images", e.target.value)}
-              className="mt-1.5"
-              rows={3}
-              placeholder="https://..."
+          <fieldset className={SECTION}>
+            <legend className={LEGEND}>Imágenes</legend>
+            <ProductImagesField
+              images={form.images}
+              onChange={(images) => set("images", images)}
+              uploading={uploading}
+              uploadError={uploadError}
+              onFiles={(input) => void handleFiles(input)}
+              url={form.imageUrl}
+              urlError={urlError}
+              onUrlChange={(url) => {
+                set("imageUrl", url);
+                setUrlError("");
+              }}
+              onAddUrl={addUrl}
             />
-            <Label htmlFor="product-image-files" className="mt-3 block">
-              Subir imágenes
-            </Label>
-            <Input
-              id="product-image-files"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              disabled={uploading}
-              onChange={(e) => void handleFiles(e.target)}
-              aria-describedby="product-image-help"
-              className="mt-1.5"
-            />
-            <p id="product-image-help" className="mt-1 text-xs text-muted-foreground">
-              JPEG, PNG o WebP, máximo 5 MB cada una. Guarda el producto para
-              conservarlas.
-            </p>
-            {uploading && (
-              <p role="status" className="mt-1 text-xs text-muted-foreground">
-                Subiendo…
-              </p>
-            )}
-            {uploadError && (
-              <p role="alert" className="mt-1 text-xs text-destructive">
-                {uploadError}
-              </p>
-            )}
-          </div>
+          </fieldset>
 
-          <div className="flex items-center gap-6 pt-2">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-2">
             <label className="flex items-center gap-2 cursor-pointer">
               <Switch
                 checked={form.is_featured}
@@ -439,7 +477,7 @@ export default function ProductFormDialog({
                 checked={form.is_active}
                 onCheckedChange={(v) => set("is_active", v)}
               />
-              <span className="text-sm font-body">Activo</span>
+              <span className="text-sm font-body">Activo (visible en la tienda)</span>
             </label>
           </div>
 

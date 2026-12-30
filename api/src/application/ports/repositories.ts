@@ -9,7 +9,9 @@ import type {
 import type {
   OrderInsert,
   OrderRow,
+  OrderShipment,
   OrderStatus,
+  UpdateOrderDetailsInput,
 } from "../../domain/order";
 import type {
   ShippingRateRow,
@@ -49,7 +51,13 @@ export interface OrderRepository {
   findById(id: string): Promise<OrderRow | null>;
   findByOrderNumber(orderNumber: string): Promise<OrderRow | null>;
   create(data: OrderInsert): Promise<OrderRow>;
-  updateStatus(id: string, status: OrderStatus): Promise<OrderRow>;
+  /** Guarda el estado y el despacho en una sola escritura. */
+  updateStatus(
+    id: string,
+    status: OrderStatus,
+    shipment: OrderShipment,
+  ): Promise<OrderRow>;
+  updateDetails(id: string, details: UpdateOrderDetailsInput): Promise<OrderRow>;
   applyWompiPayment(
     orderId: string,
     transactionId: string,
@@ -80,5 +88,7 @@ export interface PaymentEmailOutboxRepository {
     leaseSeconds: number,
   ): Promise<PaymentEmailOutboxRow[]>;
   markSent(id: string): Promise<void>;
+  /** Borra un aviso que ya no corresponde, para que pueda volver a crearse. */
+  discard(id: string): Promise<void>;
   scheduleRetry(event: PaymentEmailOutboxRow): Promise<void>;
 }

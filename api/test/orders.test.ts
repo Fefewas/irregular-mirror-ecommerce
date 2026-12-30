@@ -386,6 +386,74 @@ test("admin can update order status with the status-only request contract", asyn
   }
 });
 
+test("shipping an order saves the status and the tracking number in one write", async () => {
+  const originalFindById = orderRepository.findById;
+  const originalUpdate = orderRepository.update;
+  const writes: Array<Parameters<typeof orderRepository.update>> = [];
+  orderRepository.findById = async (id) =>
+    id === "order-1" ? ({ id } as Awaited<ReturnType<typeof originalUpdate>>) : null;
+  orderRepository.update = async (id, data) => {
+    writes.push([id, data]);
+    return { id, ...data } as Awaited<ReturnType<typeof originalUpdate>>;
+  };
+  const headers = {
+    authorization: `Bearer ${adminToken()}`,
+    "content-type": "application/json",
+  };
+
+  try {
+    await withServer(async (baseUrl) => {
+      const patch = (path: string, body: unknown, auth = true) =>
+        fetch(`${baseUrl}/api/orders/${path}`, {
+          method: "PATCH",
+          headers: auth ? headers : { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      const guide = { carrier: "Servientrega", tracking_number: " 2100001 " };
+
+      const shipped = await patch("order-1/status", { status: "enviado", ...guide });
+      assert.equal(shipped.status, 200);
+      assert.deepEqual(writes, [
+        [
+          "order-1",
+          { status: "enviado", carrier: "Servientrega", tracking_number: "2100001" },
+        ],
+      ]);
+
+      // null borra una guía anterior; lo omitido no se toca.
+      await patch("order-1/status", { status: "enviado", tracking_number: null });
+      assert.deepEqual(writes[1], [
+        "order-1",
+        { status: "enviado", tracking_number: null },
+      ]);
+
+      // La guía solo acompaña a un envío.
+      assert.equal(
+        (await patch("order-1/status", { status: "pagado", ...guide })).status,
+        400,
+      );
+
+      const notes = await patch("order-1", { admin_notes: "Llamar antes" });
+      assert.equal(notes.status, 200);
+      assert.deepEqual(writes[2], [
+        "order-1",
+        { admin_notes: "Llamar antes" },
+      ]);
+      await patch("order-1", { tracking_number: null });
+      assert.deepEqual(writes[3], ["order-1", { tracking_number: null }]);
+
+      assert.equal((await patch("order-1", {})).status, 400);
+      assert.equal((await patch("order-1", { total: 1 })).status, 400);
+      assert.equal((await patch("order-1", { admin_notes: "x" }, false)).status, 401);
+      assert.equal((await patch("otro", { admin_notes: "x" })).status, 404);
+      assert.equal(writes.length, 4);
+    });
+  } finally {
+    orderRepository.findById = originalFindById;
+    orderRepository.update = originalUpdate;
+  }
+});
+
 test("order creation charges and signs the current shipping cost", async () => {
   const originalFindByIds = productRepository.findByIds;
   const originalCreate = orderRepository.create;

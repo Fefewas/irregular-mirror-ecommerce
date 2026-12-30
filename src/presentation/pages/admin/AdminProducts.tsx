@@ -1,30 +1,66 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
-import { Loader2, Plus, Pencil, Trash2, Search } from "lucide-react";
+import { Label } from "../../components/ui/label";
+import { Switch } from "../../components/ui/switch";
+import { Copy, Loader2, Plus, Pencil, Trash2, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import CategoriesDialog from "../../components/admin/CategoriesDialog";
+import FilterButton from "../../components/admin/FilterButton";
 import ProductFormDialog from "../../components/admin/ProductFormDialog";
-import DeleteConfirmDialog from "../../components/admin/DeleteConfirmDialog";
+import ConfirmDialog from "../../components/admin/ConfirmDialog";
 
+import { useRowFocus } from "../../hooks/useRowFocus";
 import { formatCOP } from "../../lib/formatCurrency";
 
 import { errorMessage } from "../../lib/errorMessage";
 import type { Product, ProductInput } from "../../../domain/catalog";
+import {
+  isProductView,
+  productsInView,
+  type ProductView,
+} from "../../../domain/inventory";
 import { hasPackageData } from "../../../domain/shipping";
-
-
+import { slugify } from "../../../domain/slugify";
 import { useServices } from "../../services";
+
+const VIEW_LABELS: Record<ProductView, string> = {
+  todos: "Todos",
+  activos: "Activos",
+  inactivos: "Inactivos",
+  "bajo-stock": "Bajo stock",
+  agotados: "Agotados",
+  "sin-medidas": "Sin medidas de envío",
+};
+
+/** Copia para partir de ella: oculta y sin stock hasta que se revise. */
+function duplicate(product: Product): Product {
+  const name = `${product.name} (copia)`;
+  return {
+    ...product,
+    name,
+    slug: slugify(name),
+    stock: 0,
+    is_active: false,
+    is_featured: false,
+  };
+}
 
 export default function AdminProducts() {
   const services = useServices();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
-  const [formOpen, setFormOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  // El Resumen enlaza a ?nuevo=1 para abrir el formulario directamente.
+  const [formOpen, setFormOpen] = useState(params.get("nuevo") === "1");
+  const [template, setTemplate] = useState<Product | null>(null);
+  const [toggling, setToggling] = useState<string | null>(null);
+  const { rememberOpener, heading, restoreFocus } = useRowFocus();
   const [editing, setEditing] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -52,32 +88,83 @@ export default function AdminProducts() {
   const isLoading = productsLoading || categoriesLoading;
   const error = productsError || categoriesError;
 
-  /*
-   * Mapa:
-   *
-   * category_id -> category.name
-   *
-   * Esto solamente sirve para mostrar el nombre
-   * de la categoría en la tabla.
-   */
   const categoryMap = Object.fromEntries(
     categories.map((category) => [category.id, category.name]),
   );
 
-  /*
-   * Búsqueda visual.
-   *
-   * No estamos haciendo una consulta al backend por cada letra.
-   * Ya tenemos los productos y solamente filtramos los resultados
-   * que se muestran.
-   */
-  const searchTerm = search.toLowerCase().trim();
+  const viewParam = params.get("ver");
+  const view = isProductView(viewParam) ? viewParam : "todos";
+  const categoryId = params.get("categoria") ?? "";
 
-  const filtered = products.filter(
+  const setParam = (name: string, value: string) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true },
+    );
+
+  // Se filtra aquí lo ya cargado. El conteo de cada vista respeta los demás filtros.
+  const searchTerm = search.toLowerCase().trim();
+  const matching = products.filter(
     (product) =>
-      product.name?.toLowerCase().includes(searchTerm) ||
-      product.slug?.toLowerCase().includes(searchTerm),
+      (!categoryId || product.category_id === categoryId) &&
+      (product.name.toLowerCase().includes(searchTerm) ||
+        product.slug.toLowerCase().includes(searchTerm)),
   );
+  const filtered = productsInView(matching, view);
+  const hasFilters = Boolean(search || categoryId || view !== "todos");
+
+  const openForm = (
+    button: HTMLElement,
+    { product = null, copyOf = null }: {
+      product?: Product | null;
+      copyOf?: Product | null;
+    } = {},
+  ) => {
+    rememberOpener(button);
+    setEditing(product);
+    setTemplate(copyOf && duplicate(copyOf));
+    setFormOpen(true);
+  };
+
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditing(null);
+    setTemplate(null);
+    setParam("nuevo", "");
+  };
+
+  /*
+   * Publicar u ocultar sin abrir el formulario
+   */
+  const togglePublished = async (product: Product) => {
+    // Sin desactivar el interruptor, que perdería el foco del teclado.
+    if (toggling) return;
+    const is_active = !product.is_active;
+    setToggling(product.id);
+    try {
+      await services.products.update(product.id, { is_active });
+      toast.success(
+        is_active
+          ? `${product.name} ya está visible en la tienda.`
+          : `${product.name} quedó oculto en la tienda.`,
+      );
+      await Promise.all(
+        ["admin-products", "products"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+    } catch (error) {
+      console.error("Error cambiando la visibilidad:", error);
+      toast.error(errorMessage(error, "No se pudo cambiar el producto."));
+    } finally {
+      setToggling(null);
+    }
+  };
 
   /*
    * Crear / editar producto
@@ -108,8 +195,7 @@ export default function AdminProducts() {
         queryKey: ["products"],
       });
 
-      setFormOpen(false);
-      setEditing(null);
+      closeForm();
     } catch (error) {
       console.error("Error guardando producto:", error);
 
@@ -171,12 +257,21 @@ export default function AdminProducts() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-primary">
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="font-display text-3xl sm:text-4xl font-semibold text-primary rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             Productos
           </h1>
 
-          <p className="text-sm text-muted-foreground font-body mt-1">
-            {filtered.length} productos
+          <p
+            role="status"
+            className="text-sm text-muted-foreground font-body mt-1"
+          >
+            {isLoading
+              ? "Cargando productos…"
+              : `${filtered.length} ${filtered.length === 1 ? "producto" : "productos"}`}
           </p>
         </div>
 
@@ -188,10 +283,7 @@ export default function AdminProducts() {
           />
 
           <Button
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
+            onClick={(e) => openForm(e.currentTarget)}
             className="bg-accent text-accent-foreground hover:bg-accent/90 rounded-full"
           >
             <Plus className="w-4 h-4 mr-1" />
@@ -200,16 +292,66 @@ export default function AdminProducts() {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="relative mb-6 max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+      {/* Filtros */}
+      <div className="space-y-4 mb-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:max-w-2xl">
+          <div>
+            <Label htmlFor="products-search">Buscar</Label>
+            <div className="relative mt-1.5">
+              <Search
+                aria-hidden="true"
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"
+              />
+              <Input
+                id="products-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Nombre o dirección"
+                className="pl-9 rounded-xl"
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="products-category">Categoría</Label>
+            <select
+              id="products-category"
+              value={categoryId}
+              onChange={(e) => setParam("categoria", e.target.value)}
+              className="mt-1.5 h-9 w-full rounded-xl border border-input bg-transparent px-3 text-base md:text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <option value="">Todas</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar producto..."
-          className="pl-9 rounded-xl"
-        />
+        <div role="group" aria-label="Filtrar" className="flex gap-1.5 flex-wrap">
+          {(Object.keys(VIEW_LABELS) as ProductView[]).map((item) => (
+            <FilterButton
+              key={item}
+              label={VIEW_LABELS[item]}
+              count={productsInView(matching, item).length}
+              pressed={view === item}
+              onClick={() => setParam("ver", item === "todos" ? "" : item)}
+            />
+          ))}
+          {hasFilters && (
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setParams({}, { replace: true });
+              }}
+            >
+              Quitar filtros
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Content */}
@@ -219,7 +361,7 @@ export default function AdminProducts() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-muted-foreground font-body">
-          {search
+          {hasFilters
             ? "No se encontraron productos."
             : "No hay productos. Crea el primero."}
         </div>
@@ -239,10 +381,16 @@ export default function AdminProducts() {
                     Forma
                   </th>
 
-                  <th className="text-right font-medium px-4 py-3">Precio</th>
+                  <th className="text-right font-medium px-4 py-3 hidden sm:table-cell">
+                    Precio
+                  </th>
 
                   <th className="text-center font-medium px-4 py-3 hidden sm:table-cell">
                     Stock
+                  </th>
+
+                  <th className="text-center font-medium px-4 py-3 hidden sm:table-cell">
+                    Visible
                   </th>
 
                   <th className="text-right font-medium px-4 py-3">Acciones</th>
@@ -259,16 +407,16 @@ export default function AdminProducts() {
                           <img
                             src={product.images[0]}
                             alt=""
-                            className="w-10 h-10 rounded-lg object-cover"
+                            className="hidden sm:block w-10 h-10 shrink-0 rounded-lg object-cover"
                           />
                         ) : (
-                          <div aria-hidden="true" className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground/40">
+                          <div aria-hidden="true" className="hidden sm:flex w-10 h-10 shrink-0 rounded-lg bg-secondary items-center justify-center text-muted-foreground/40">
                             ✦
                           </div>
                         )}
 
                         <div className="min-w-0">
-                          <p className="font-medium truncate flex items-center gap-2">
+                          <div className="font-medium flex flex-wrap items-center gap-x-2">
                             {product.name}
 
                             {product.is_featured && (
@@ -276,10 +424,20 @@ export default function AdminProducts() {
                                 Destacado
                               </Badge>
                             )}
-                          </p>
+
+                            {!product.is_active && (
+                              <Badge variant="secondary" className="text-[10px]">
+                                Inactivo
+                              </Badge>
+                            )}
+                          </div>
 
                           <p className="text-xs text-muted-foreground truncate">
                             {product.slug}
+                          </p>
+
+                          <p className="text-xs sm:hidden">
+                            {formatCOP(product.price)} · {product.stock} u.
                           </p>
 
                           {!hasPackageData(product) && (
@@ -302,7 +460,7 @@ export default function AdminProducts() {
                     </td>
 
                     {/* Precio */}
-                    <td className="px-4 py-3 text-right font-medium">
+                    <td className="px-4 py-3 text-right font-medium hidden sm:table-cell">
                       {formatCOP(product.price)}
                     </td>
 
@@ -319,17 +477,29 @@ export default function AdminProducts() {
                       </span>
                     </td>
 
+                    {/* Visible */}
+                    <td className="px-4 py-3 hidden sm:table-cell text-center">
+                      <Switch
+                        checked={product.is_active}
+                        aria-busy={toggling === product.id || undefined}
+                        onClick={(e) => {
+                          rememberOpener(e.currentTarget);
+                        }}
+                        onCheckedChange={() => void togglePublished(product)}
+                        aria-label={`Mostrar ${product.name} en la tienda`}
+                      />
+                    </td>
+
                     {/* Acciones */}
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
+                    <td className="px-2 sm:px-4 py-3">
+                      <div className="flex justify-end sm:gap-1 max-sm:[&>button]:w-8">
                         <Button
                           variant="ghost"
                           size="icon"
                           aria-label={`Editar ${product.name}`}
-                          onClick={() => {
-                            setEditing(product);
-                            setFormOpen(true);
-                          }}
+                          onClick={(e) =>
+                            openForm(e.currentTarget, { product })
+                          }
                         >
                           <Pencil className="w-4 h-4" />
                         </Button>
@@ -337,8 +507,23 @@ export default function AdminProducts() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Duplicar ${product.name}`}
+                          title="Duplicar"
+                          onClick={(e) =>
+                            openForm(e.currentTarget, { copyOf: product })
+                          }
+                        >
+                          <Copy className="w-4 h-4" />
+                        </Button>
+
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           aria-label={`Eliminar ${product.name}`}
-                          onClick={() => setDeleting(product)}
+                          onClick={(e) => {
+                            rememberOpener(e.currentTarget);
+                            setDeleting(product);
+                          }}
                           className="text-destructive hover:text-destructive"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -357,19 +542,17 @@ export default function AdminProducts() {
       <ProductFormDialog
         open={formOpen}
         onOpenChange={(open) => {
-          setFormOpen(open);
-
-          if (!open) {
-            setEditing(null);
-          }
+          if (!open) closeForm();
         }}
         product={editing}
+        template={template}
         categories={categories}
         onSave={handleSave}
+        onCloseAutoFocus={restoreFocus}
       />
 
       {/* Confirmación de eliminación */}
-      <DeleteConfirmDialog
+      <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(open) => {
           if (!open) {
@@ -380,6 +563,7 @@ export default function AdminProducts() {
         description={`¿Eliminar "${deleting?.name}"? Esta acción no se puede deshacer.`}
         loading={deleteLoading}
         onConfirm={handleDelete}
+        onCloseAutoFocus={restoreFocus}
       />
     </div>
   );

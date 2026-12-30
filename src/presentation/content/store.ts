@@ -32,10 +32,10 @@ export const store: StoreInfo = {
   legalName: null,
   taxId: null,
   address: null,
-  city: null,
-  phone: null,
-  email: "info@irregularmirror.com",
-  whatsapp: null,
+  city: "Barranquilla",
+  phone: "+57 323 6194773",
+  email: "irregularmirror.barranquilla@gmail.com",
+  whatsapp: "573236194773",
   deliveryTime: "5 a 10 días hábiles",
   warranty: null,
   breakageRemedy: null,
@@ -49,5 +49,9 @@ export function whatsAppUrl(number: string, productName?: string | null) {
   const text = productName
     ? `Hola, tengo una pregunta sobre ${productName}.`
     : "Hola, tengo una pregunta sobre la tienda.";
+  return whatsAppMessageUrl(number, text);
+}
+
+export function whatsAppMessageUrl(number: string, text: string) {
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }

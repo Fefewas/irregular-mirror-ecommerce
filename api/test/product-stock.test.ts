@@ -44,7 +44,7 @@ async function put(stock: number, body: Record<string, unknown>) {
           "content-type": "application/json",
           authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ name: "Espejo", price: 100, ...body }),
+        body: JSON.stringify(body),
       },
     );
     return { status: response.status, json: await response.json(), writes };
@@ -56,7 +56,7 @@ async function put(stock: number, body: Record<string, unknown>) {
 }
 
 test("editing without touching stock leaves stock and other omitted fields alone", async () => {
-  const { status, writes } = await put(7, {});
+  const { status, writes } = await put(7, { name: "Espejo", price: 100 });
   assert.equal(status, 200);
   assert.deepEqual(writes, [{ name: "Espejo", price: 100 }]);
 });
@@ -71,10 +71,17 @@ test("a stock change based on a stale quantity is rejected", async () => {
 test("a stock change based on the current quantity is saved", async () => {
   const { status, writes } = await put(7, { stock: 12, expected_stock: 7 });
   assert.equal(status, 200);
-  assert.deepEqual(writes, [{ name: "Espejo", price: 100, stock: 12 }]);
+  assert.deepEqual(writes, [{ stock: 12 }]);
 });
 
 test("stock cannot be overwritten without saying which quantity was seen", async () => {
   const { status } = await put(7, { stock: 12 });
   assert.equal(status, 400);
+});
+
+test("visibility changes alone, without resending name or price", async () => {
+  const { status, writes } = await put(7, { is_active: false });
+  assert.equal(status, 200);
+  assert.deepEqual(writes, [{ is_active: false }]);
+  assert.equal((await put(7, {})).status, 400);
 });

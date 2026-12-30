@@ -41,6 +41,15 @@ export class SupabasePaymentEmailOutboxRepository implements PaymentEmailOutboxR
     }
   }
 
+  async discard(id: string): Promise<void> {
+    const { error } = await this.supabase
+      .from("payment_email_outbox")
+      .delete()
+      .eq("id", id)
+      .eq("status", "processing");
+    if (error) throw error;
+  }
+
   async scheduleRetry(event: PaymentEmailOutboxRow): Promise<void> {
     const delaySeconds = retryDelaySeconds(event.attempts);
     const nextAttemptAt = new Date(
@@ -52,7 +61,7 @@ export class SupabasePaymentEmailOutboxRepository implements PaymentEmailOutboxR
         status: "pending",
         next_attempt_at: nextAttemptAt,
         locked_until: null,
-        last_error: "No fue posible enviar la notificación de pago.",
+        last_error: "No fue posible enviar la notificación.",
         updated_at: new Date().toISOString(),
       })
       .eq("id", event.id)

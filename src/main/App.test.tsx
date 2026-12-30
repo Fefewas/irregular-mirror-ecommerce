@@ -89,6 +89,15 @@ beforeEach(() => {
       disconnect() {}
     },
   );
+  // Radix Switch y Select lo necesitan y jsdom no lo implementa.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.stubGlobal("scrollTo", () => {});
   vi.stubGlobal(
     "fetch",
@@ -171,6 +180,39 @@ describe("resumen del panel", () => {
     expect(await screen.findByText("IM-1")).toBeTruthy();
     const card = screen.getByRole("link", { name: /Por enviar/ });
     expect(within(card).getByText("1")).toBeTruthy();
+    expect(card.getAttribute("href")).toBe("/admin/pedidos?estado=pagado");
+  });
+
+  it("dice qué falta para vender y lleva a resolverlo", async () => {
+    setAdminToken(fakeToken(3600));
+    open("/admin");
+
+    expect(await screen.findByText(/1 departamento sin trayecto/)).toBeTruthy();
+    const link = await screen.findByRole("link", { name: "Completar medidas" });
+    expect(link.getAttribute("href")).toBe("/admin/productos?ver=sin-medidas");
+  });
+
+  it("si falla el catálogo no dice que el inventario está bien", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes("/products")
+        ? Response.json({ success: false }, { status: 500 })
+        : Response.json({ success: true, data: [] }),
+    );
+    setAdminToken(fakeToken(3600));
+    open("/admin", { retry: false });
+
+    expect(await screen.findByText(/No se pudo cargar el catálogo/)).toBeTruthy();
+    expect(screen.queryByText(/saludable/)).toBeNull();
+    const card = screen.getByRole("link", { name: /Agotados/ });
+    expect(within(card).getByText("—")).toBeTruthy();
+  });
+
+  it("«Nuevo producto» abre el formulario", async () => {
+    setAdminToken(fakeToken(3600));
+    open("/admin");
+    await userEvent.click(await screen.findByRole("link", { name: "Nuevo producto" }));
+
+    expect(await screen.findByRole("dialog", { name: "Nuevo producto" })).toBeTruthy();
   });
 });
 
@@ -275,7 +317,7 @@ describe("sesión de administrador", () => {
     open("/admin/productos");
 
     await userEvent.click(
-      (await screen.findAllByRole("button", { name: "Cerrar sesión" }))[0],
+      (await screen.findAllByRole("button", { name: /cerrar sesión/i }))[0],
     );
 
     expect(await screen.findByLabelText(/contraseña|password/i)).toBeTruthy();
@@ -461,14 +503,6 @@ describe("mutaciones administrativas", () => {
   }
 
   beforeEach(() => {
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
     setAdminToken(fakeToken(3600));
   });
 
@@ -476,7 +510,7 @@ describe("mutaciones administrativas", () => {
     open("/admin/productos");
     const user = userEvent.setup();
     const row = (await screen.findByText("Espejo Ola")).closest("tr")!;
-    await user.click(within(row).getAllByRole("button")[0]);
+    await user.click(within(row).getByRole("button", { name: /^Editar/ }));
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     expect(await screen.findByText("Producto actualizado correctamente.")).toBeTruthy();
@@ -492,7 +526,7 @@ describe("mutaciones administrativas", () => {
     open("/admin/productos");
     const user = userEvent.setup();
     const row = (await screen.findByText("Espejo Ola")).closest("tr")!;
-    await user.click(within(row).getAllByRole("button")[1]);
+    await user.click(within(row).getByRole("button", { name: /^Eliminar/ }));
     await user.click(screen.getByRole("button", { name: "Eliminar" }));
 
     expect(await screen.findByText("Producto eliminado correctamente.")).toBeTruthy();
@@ -521,18 +555,275 @@ describe("mutaciones administrativas", () => {
     });
   });
 
-  it("actualiza el estado de un pedido", async () => {
+  function withOrders(...orders: Order[]) {
+    vi.mocked(fetch).mockImplementation(async () =>
+      Response.json({ success: true, data: orders }),
+    );
+  }
+
+  it("confirma un pago manual solo tras preguntar", async () => {
     open("/admin/pedidos");
     const user = userEvent.setup();
-    await user.click(await screen.findByText("IM-1"));
-    await user.click(screen.getByRole("button", { name: "Guardar estado" }));
+    await user.click(await screen.findByRole("button", { name: "IM-1" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar pago manual" }));
+    expect(lastMutation()).toBeUndefined();
+    const confirm = await screen.findByRole("alertdialog");
+    await user.click(within(confirm).getByRole("button", { name: "Confirmar pago" }));
 
     expect(await screen.findByText("Estado actualizado")).toBeTruthy();
     expect(lastMutation()).toMatchObject({
       url: "http://api.test/api/orders/o1/status",
       method: "PATCH",
-      body: { status: "pendiente" },
+      body: { status: "pagado" },
       authorization: expect.stringMatching(/^Bearer /),
+    });
+  });
+
+  it("registra el envío con la guía, solo con el teclado, y devuelve el foco", async () => {
+    withOrders({ ...order, status: "pagado" });
+    open("/admin/pedidos");
+    const user = userEvent.setup();
+    const opener = await screen.findByRole("button", { name: "IM-1" });
+    opener.focus();
+    await user.keyboard("{Enter}");
+    const guide = await screen.findByLabelText("Número de guía");
+    guide.focus();
+    await user.keyboard(" 2100001 {Enter}");
+
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(lastMutation()).toMatchObject({
+      url: "http://api.test/api/orders/o1/status",
+      body: {
+        status: "enviado",
+        carrier: "Servientrega",
+        tracking_number: "2100001",
+      },
+    });
+    await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("al despachar con la guía vacía borra la anterior", async () => {
+    withOrders({ ...order, status: "pagado", tracking_number: "VIEJA" });
+    open("/admin/pedidos");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "IM-1" }));
+    await user.clear(screen.getByLabelText("Número de guía"));
+    await user.click(screen.getByRole("button", { name: "Registrar envío" }));
+
+    await vi.waitFor(() => expect(lastMutation()).toBeDefined());
+    expect(lastMutation()?.body).toEqual({
+      status: "enviado",
+      carrier: "Servientrega",
+      tracking_number: null,
+    });
+  });
+
+  it("al despachar guarda también las notas pendientes", async () => {
+    withOrders({ ...order, status: "pagado" });
+    open("/admin/pedidos");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "IM-1" }));
+    await user.type(screen.getByLabelText("Notas internas"), "Frágil");
+    await user.click(screen.getByRole("button", { name: "Registrar envío" }));
+
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const bodies = vi
+      .mocked(fetch)
+      .mock.calls.filter(([, init]) => init?.method === "PATCH")
+      .map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies).toEqual([
+      { admin_notes: "Frágil" },
+      expect.objectContaining({ status: "enviado" }),
+    ]);
+  });
+
+  async function correctTo(status: string) {
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "IM-1" }));
+    await user.click(screen.getByText("Corregir estado"));
+    await user.click(screen.getByRole("combobox", { name: "Estado del pedido" }));
+    await user.click(await screen.findByRole("option", { name: status }));
+    return user;
+  }
+
+  it("corregir a «enviado» pide la guía", async () => {
+    open("/admin/pedidos"); // pendiente: no hay otro formulario de despacho
+    const user = await correctTo("enviado");
+    await user.type(screen.getByLabelText("Número de guía"), "77");
+    await user.click(screen.getByRole("button", { name: "Registrar envío" }));
+
+    await vi.waitFor(() => expect(lastMutation()).toBeDefined());
+    expect(lastMutation()?.body).toMatchObject({
+      status: "enviado",
+      tracking_number: "77",
+    });
+  });
+
+  it("corregir a «cancelado» también pide confirmación", async () => {
+    withOrders({ ...order, status: "entregado", payment_status: "approved" });
+    open("/admin/pedidos");
+    const user = await correctTo("cancelado");
+    await user.click(screen.getByRole("button", { name: "Guardar estado" }));
+
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm.textContent).toContain("no devuelve el dinero");
+    expect(confirm.textContent).toContain("no se repone");
+    expect(lastMutation()).toBeUndefined();
+  });
+
+  it("un guardado lento no cierra otro pedido abierto después", async () => {
+    let finish = () => {};
+    const saved = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const orders = [
+      { ...order, status: "enviado" },
+      { ...order, id: "o2", order_number: "IM-2" },
+    ];
+    vi.mocked(fetch).mockImplementation(async (_input, init) => {
+      if (init?.method === "PATCH") await saved;
+      return Response.json({ success: true, data: orders });
+    });
+    open("/admin/pedidos");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "IM-1" }));
+    await user.click(screen.getByRole("button", { name: "Marcar entregado" }));
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "IM-2" }));
+    await user.type(screen.getByLabelText("Notas internas"), "Escribiendo");
+    const requests = vi.mocked(fetch).mock.calls.length;
+    finish();
+    // La recarga posterior al guardado indica que ya terminó.
+    await vi.waitFor(() =>
+      expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(requests),
+    );
+
+    expect(screen.getByRole("dialog", { name: "Pedido IM-2" })).toBeTruthy();
+    expect(screen.getByDisplayValue("Escribiendo")).toBeTruthy();
+  });
+
+  it("al cerrar el formulario abierto desde el Resumen, el foco va al título", async () => {
+    open("/admin/productos?nuevo=1");
+    await screen.findByText("Espejo Ola");
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() =>
+      expect(document.activeElement?.textContent).toBe("Productos"),
+    );
+  });
+
+  it("tras eliminar un producto, el foco va al título", async () => {
+    let products = [product];
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (init?.method === "PATCH") products = [];
+      return Response.json({
+        success: true,
+        data: String(input).includes("/products") ? products : [],
+      });
+    });
+    open("/admin/productos");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Eliminar Espejo Ola" }));
+    await user.click(screen.getByRole("button", { name: "Eliminar" }));
+    await screen.findByText("No hay productos. Crea el primero.");
+    await vi.waitFor(() =>
+      expect(document.activeElement?.textContent).toBe("Productos"),
+    );
+  });
+
+  it("si la fila sale del filtro, el foco pasa al título", async () => {
+    let status: Order["status"] = "pagado";
+    vi.mocked(fetch).mockImplementation(async (_input, init) => {
+      if (init?.method === "PATCH") status = "enviado";
+      return Response.json({ success: true, data: [{ ...order, status }] });
+    });
+    open("/admin/pedidos?estado=pagado");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "IM-1" }));
+    await user.click(screen.getByRole("button", { name: "Registrar envío" }));
+
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { level: 1, name: "Pedidos" }),
+      ),
+    );
+  });
+
+  it("al cancelar un pedido pagado avisa que no se devuelve el dinero", async () => {
+    withOrders({ ...order, status: "pagado", payment_status: "approved" });
+    open("/admin/pedidos");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "IM-1" }));
+    const cancel = screen.getByRole("button", { name: "Cancelar pedido" });
+    await user.click(cancel);
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm.textContent).toContain("no devuelve el dinero");
+    await user.click(within(confirm).getByRole("button", { name: "Volver" }));
+
+    expect(lastMutation()).toBeUndefined();
+    await vi.waitFor(() => expect(document.activeElement).toBe(cancel));
+  });
+
+  it("guarda las notas internas sin cerrar el pedido", async () => {
+    open("/admin/pedidos");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "IM-1" }));
+    await user.type(screen.getByLabelText("Notas internas"), "Llamar antes");
+    await user.click(screen.getByRole("button", { name: "Guardar notas" }));
+
+    expect(await screen.findByText("Pedido actualizado")).toBeTruthy();
+    expect(lastMutation()).toMatchObject({
+      url: "http://api.test/api/orders/o1",
+      method: "PATCH",
+      body: { admin_notes: "Llamar antes" },
+    });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("filtra los pedidos desde la dirección", async () => {
+    withOrders(order, { ...order, id: "o2", order_number: "IM-2", status: "pagado" });
+    open("/admin/pedidos?estado=pagado");
+
+    expect(await screen.findByRole("button", { name: "IM-2" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "IM-1" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^todos \(2\)/ }));
+    expect(screen.getByRole("button", { name: "IM-1" })).toBeTruthy();
+    expect(window.location.search).toBe("");
+  });
+
+  it("oculta un producto desde la lista sin tocar lo demás", async () => {
+    open("/admin/productos");
+    await userEvent.click(
+      await screen.findByRole("switch", { name: "Mostrar Espejo Ola en la tienda" }),
+    );
+
+    expect(await screen.findByText("Espejo Ola quedó oculto en la tienda.")).toBeTruthy();
+    expect(lastMutation()).toMatchObject({
+      url: "http://api.test/api/products/p1",
+      method: "PUT",
+    });
+    // Reenviar el nombre o el precio revertiría un cambio hecho en otra pestaña.
+    expect(lastMutation()?.body).toEqual({ is_active: false });
+  });
+
+  it("duplica un producto como copia oculta y sin stock", async () => {
+    open("/admin/productos");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Duplicar Espejo Ola" }));
+    await user.click(await screen.findByRole("button", { name: "Crear producto" }));
+
+    expect(await screen.findByText("Producto creado correctamente.")).toBeTruthy();
+    expect(lastMutation()).toMatchObject({
+      url: "http://api.test/api/products",
+      method: "POST",
+      body: {
+        name: "Espejo Ola (copia)",
+        slug: "espejo-ola-copia",
+        price: 100000,
+        stock: 0,
+        is_active: false,
+      },
     });
   });
 });

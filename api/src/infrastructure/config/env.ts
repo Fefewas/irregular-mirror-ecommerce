@@ -93,6 +93,7 @@ const env = {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
     from: process.env.EMAIL_FROM,
+    adminRecipient: process.env.ADMIN_NOTIFICATION_EMAIL,
   },
 };
 

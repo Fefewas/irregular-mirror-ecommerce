@@ -1,9 +1,14 @@
 export type PaymentEmailOutboxStatus = "pending" | "processing" | "sent";
 
+export type OrderNotification =
+  | "payment_approved"
+  | "order_shipped"
+  | "sale_alert";
+
 export type PaymentEmailOutboxRow = {
   id: string;
   order_id: string;
-  event_type: "payment_approved";
+  event_type: OrderNotification;
   status: PaymentEmailOutboxStatus;
   attempts: number;
   next_attempt_at: string;

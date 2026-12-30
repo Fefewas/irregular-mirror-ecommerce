@@ -1,3 +1,5 @@
+import { isDispatched, type OrderRow } from "../domain/order";
+import type { OrderNotification } from "../domain/paymentEmailOutbox";
 import { errorSummary } from "./errorSummary";
 import type {
   OrderRepository,
@@ -27,15 +29,32 @@ export class PaymentEmailOutboxService {
         if (!order) {
           throw new Error("No se encontró el pedido de la notificación.");
         }
-        await this.notifier.sendPaymentApproved(order);
+        if (event.event_type === "order_shipped" && !isDispatched(order)) {
+          // Se corrigió el estado mientras el aviso esperaba o se reintentaba.
+          await this.outbox.discard(event.id);
+          continue;
+        }
+        await this.send(event.event_type, order);
         await this.outbox.markSent(event.id);
       } catch (error) {
         await this.outbox.scheduleRetry(event);
-        console.error("Falló el envío de una notificación de pago.", {
+        console.error("Falló el envío de una notificación.", {
           outboxId: event.id,
+          eventType: event.event_type,
           error: errorSummary(error),
         });
       }
+    }
+  }
+
+  private send(type: OrderNotification, order: OrderRow): Promise<void> {
+    switch (type) {
+      case "payment_approved":
+        return this.notifier.sendPaymentApproved(order);
+      case "order_shipped":
+        return this.notifier.sendOrderShipped(order);
+      case "sale_alert":
+        return this.notifier.sendSaleAlert(order);
     }
   }
 }

@@ -7,24 +7,34 @@ import {
   ShoppingBag,
   AlertTriangle,
   XCircle,
-  DollarSign,
+  PackageX,
   ArrowRight,
 } from "lucide-react";
 
 import { formatCOP } from "../../lib/formatCurrency";
 
 import { summarizeInventory } from "../../../domain/inventory";
-import { summarizeOrders } from "../../../domain/order";
+import { summarizeOrders, topProducts } from "../../../domain/order";
+import OrderStatusBadge from "../../components/admin/OrderStatusBadge";
+import ReadyToSell from "../../components/admin/ReadyToSell";
 import { useServices } from "../../services";
 
 export default function AdminDashboard() {
   const services = useServices();
-  const { data: products = [], isLoading: productsLoading } = useQuery({
+  const {
+    data: products = [],
+    isLoading: productsLoading,
+    isError: productsError,
+  } = useQuery({
     queryKey: ["products"],
     queryFn: () => services.products.list(),
   });
 
-  const { data: categories = [], isLoading: categoriesLoading } = useQuery({
+  const {
+    data: categories = [],
+    isLoading: categoriesLoading,
+    isError: categoriesError,
+  } = useQuery({
     queryKey: ["categories"],
     queryFn: () => services.categories.list(),
   });
@@ -35,6 +45,7 @@ export default function AdminDashboard() {
   const {
     lowStock,
     outOfStock,
+    withoutPackage,
     value: inventoryValue,
   } = summarizeInventory(products);
 
@@ -47,51 +58,57 @@ export default function AdminDashboard() {
     queryFn: () => services.orders.list(),
   });
 
-  const { toShip, unpaid, monthlySales } = summarizeOrders(orders, new Date());
+  const now = new Date();
+  const { toShip, shortage, unpaid, monthlySales, previousMonthSales } =
+    summarizeOrders(orders, now);
+  const bestSellers = topProducts(
+    orders,
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - 90),
+    5,
+  );
   // La API los entrega del más reciente al más antiguo.
   const recentOrders = orders.slice(0, 5);
-  // Sin datos no se muestra un 0, que se leería como "no hay ventas".
+  // Sin datos no se muestra un 0, que se leería como «no hay nada pendiente».
   const orderValue = (value: string | number) =>
     ordersLoading || ordersError ? "—" : value;
+  const catalogLoading = productsLoading || categoriesLoading;
+  const productValue = (value: string | number) =>
+    productsLoading || productsError ? "—" : value;
 
-  const isLoading = productsLoading || categoriesLoading;
-
-  const stats = [
+  const tasks = [
     {
       label: "Por enviar",
       value: orderValue(toShip),
       icon: ShoppingBag,
-      to: "/admin/pedidos",
+      to: "/admin/pedidos?estado=pagado",
       description: ordersError
         ? "No se pudieron cargar"
-        : `Pagados sin despachar · ${unpaid} sin pagar`,
-      accent: true,
+        : `Pagados sin despachar · ${orderValue(unpaid)} sin pagar`,
     },
     {
-      label: "Ventas del mes",
-      value: orderValue(formatCOP(monthlySales)),
-      icon: DollarSign,
-      to: "/admin/pedidos",
-      description: "Pedidos confirmados de este mes",
-      accent: true,
-    },
-    {
-      label: "Bajo stock",
-      value: lowStock.length,
-      icon: AlertTriangle,
-      to: "/admin/productos",
-      description: "Productos por reponer",
-      accent: false,
-      isInventory: true,
+      label: "Con faltante",
+      value: orderValue(shortage),
+      icon: PackageX,
+      to: "/admin/pedidos?estado=pagado&faltante=1",
+      description: ordersError
+        ? "No se pudieron cargar"
+        : "Pagados sin stock suficiente",
     },
     {
       label: "Agotados",
-      value: outOfStock.length,
+      value: productValue(outOfStock.length),
       icon: XCircle,
-      to: "/admin/productos",
-      description: "Sin unidades disponibles",
-      accent: false,
-      isInventory: true,
+      to: "/admin/productos?ver=agotados",
+      description: productsError
+        ? "No se pudieron cargar"
+        : "Activos sin unidades",
+    },
+    {
+      label: "Bajo stock",
+      value: productValue(lowStock.length),
+      icon: AlertTriangle,
+      to: "/admin/productos?ver=bajo-stock",
+      description: productsError ? "No se pudieron cargar" : "Por reponer",
     },
   ];
 
@@ -113,39 +130,101 @@ export default function AdminDashboard() {
         </p>
       </div>
 
-      {/* Main stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
+      {(productsError || categoriesError) && (
+        <p
+          role="alert"
+          className="mb-6 rounded-xl border border-destructive p-4 text-sm text-destructive font-body"
+        >
+          No se pudo cargar el catálogo. Recarga la página para ver el
+          inventario al día.
+        </p>
+      )}
+
+      {/* Tareas: cada una abre la lista ya filtrada */}
+      <ul className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        {tasks.map((task) => {
+          const Icon = task.icon;
 
           return (
-            <Link
-              key={stat.label}
-              to={stat.to}
-              className="group min-w-0 rounded-2xl border border-border bg-card p-5 hover:border-primary/30 transition-colors"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm text-muted-foreground font-body">
-                  {stat.label}
-                </span>
+            <li key={task.label} className="min-w-0">
+              <Link
+                to={task.to}
+                className="block h-full rounded-2xl border border-border bg-card p-4 sm:p-5 hover:border-primary/30 transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <span className="text-sm text-muted-foreground font-body">
+                    {task.label}
+                  </span>
 
-                <Icon
-                  className={`w-4 h-4 ${
-                    stat.accent ? "text-accent" : "text-muted-foreground"
-                  }`}
-                />
-              </div>
+                  <Icon
+                    aria-hidden="true"
+                    className={`w-4 h-4 shrink-0 ${
+                      Number(task.value) > 0
+                        ? "text-accent"
+                        : "text-muted-foreground"
+                    }`}
+                  />
+                </div>
 
-              <p className="font-display text-2xl sm:text-3xl font-semibold text-primary wrap-anywhere">
-                {stat.isInventory && isLoading ? "—" : stat.value}
-              </p>
+                <p className="font-display text-2xl sm:text-3xl font-semibold text-primary wrap-anywhere">
+                  {task.value}
+                </p>
 
-              <p className="text-xs text-muted-foreground font-body mt-1">
-                {stat.description}
-              </p>
-            </Link>
+                <p className="text-xs text-muted-foreground font-body mt-1">
+                  {task.description}
+                </p>
+              </Link>
+            </li>
           );
         })}
+      </ul>
+
+      <ReadyToSell withoutPackage={withoutPackage.length} />
+
+      {/* Ventas */}
+      <div className="grid lg:grid-cols-2 gap-6 mb-6">
+        <section className="min-w-0 rounded-2xl border border-border bg-card p-6">
+          <h2 className="font-display text-xl font-semibold text-primary">
+            Ventas del mes
+          </h2>
+          <p className="font-display text-3xl font-semibold text-primary mt-4 wrap-anywhere">
+            {orderValue(formatCOP(monthlySales))}
+          </p>
+          <p className="text-sm text-muted-foreground font-body mt-1">
+            {ordersError
+              ? "No se pudieron cargar las ventas."
+              : `Mes anterior completo: ${orderValue(formatCOP(previousMonthSales))}`}
+          </p>
+        </section>
+
+        <section className="min-w-0 rounded-2xl border border-border bg-card p-6">
+          <h2 className="font-display text-xl font-semibold text-primary">
+            Más vendidos
+          </h2>
+          <p className="text-sm text-muted-foreground font-body mt-1">
+            Últimos 90 días
+          </p>
+          {bestSellers.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground font-body">
+              {ordersLoading
+                ? "Cargando ventas…"
+                : ordersError
+                  ? "No se pudieron cargar las ventas."
+                  : "Aún no hay ventas."}
+            </p>
+          ) : (
+            <ol className="mt-4 space-y-2 text-sm font-body">
+              {bestSellers.map((product) => (
+                <li key={product.id} className="flex justify-between gap-3">
+                  <span className="min-w-0 truncate">{product.name}</span>
+                  <span className="shrink-0 font-medium">
+                    {product.units} u.
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
       </div>
 
       {/* Inventory + low stock */}
@@ -173,7 +252,7 @@ export default function AdminDashboard() {
               </p>
 
               <p className="font-display text-2xl font-semibold text-primary">
-                {isLoading ? "—" : products.length}
+                {productValue(products.length)}
               </p>
             </div>
 
@@ -183,7 +262,7 @@ export default function AdminDashboard() {
               </p>
 
               <p className="font-display text-2xl font-semibold text-primary">
-                {isLoading ? "—" : categories.length}
+                {catalogLoading || categoriesError ? "—" : categories.length}
               </p>
             </div>
 
@@ -193,7 +272,7 @@ export default function AdminDashboard() {
               </p>
 
               <p className="font-display text-2xl font-semibold text-primary">
-                {isLoading ? "—" : formatCOP(inventoryValue)}
+                {productValue(formatCOP(inventoryValue))}
               </p>
 
               <p className="text-xs text-muted-foreground font-body mt-1">
@@ -222,7 +301,11 @@ export default function AdminDashboard() {
           {outOfStock.length === 0 && lowStock.length === 0 ? (
             <div className="py-6 text-center">
               <p className="text-sm text-muted-foreground font-body">
-                Todo el inventario está saludable.
+                {productsLoading
+                  ? "Cargando inventario…"
+                  : productsError
+                    ? "No se pudo cargar el inventario."
+                    : "Todo el inventario está saludable."}
               </p>
             </div>
           ) : (
@@ -265,7 +348,7 @@ export default function AdminDashboard() {
 
           {outOfStock.length + lowStock.length > 6 && (
             <Link
-              to="/admin/productos"
+              to="/admin/productos?ver=activos"
               className="inline-flex items-center gap-1 text-sm text-accent hover:text-accent/80 font-body font-medium mt-5"
             >
               Ver todos
@@ -324,9 +407,7 @@ export default function AdminDashboard() {
                 </div>
                 <div className="text-right shrink-0">
                   <p className="font-medium">{formatCOP(order.total)}</p>
-                  <p className="text-xs text-muted-foreground capitalize">
-                    {order.status}
-                  </p>
+                  <OrderStatusBadge status={order.status} />
                 </div>
               </li>
             ))}
@@ -344,7 +425,7 @@ export default function AdminDashboard() {
 
         <div className="flex flex-wrap gap-3">
           <Link
-            to="/admin/productos"
+            to="/admin/productos?nuevo=1"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-accent text-accent-foreground text-sm font-body font-medium hover:bg-accent/90"
           >
             <Plus className="w-4 h-4" />

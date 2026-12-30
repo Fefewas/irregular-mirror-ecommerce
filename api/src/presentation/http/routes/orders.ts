@@ -3,6 +3,7 @@ import type { RequestHandler } from "express";
 import type { createOrderController } from "../controllers/orderController";
 import validate = require("../middlewares/validate");
 import orderSchema = require("../validators/orderValidator");
+import orderDetailsSchema = require("../validators/orderDetailsValidator");
 import orderStatusSchema = require("../validators/orderStatusValidator");
 
 export function createOrderRoutes(controller: ReturnType<typeof createOrderController>, auth: RequestHandler) {
@@ -16,6 +17,13 @@ export function createOrderRoutes(controller: ReturnType<typeof createOrderContr
     auth,
     validate(orderStatusSchema),
     controller.updateStatus,
+  );
+
+  router.patch(
+    "/:id",
+    auth,
+    validate(orderDetailsSchema),
+    controller.updateDetails,
   );
 
   return router;

@@ -106,9 +106,10 @@ export default function CategoryFormDialog({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <Label>Nombre *</Label>
+            <Label htmlFor="category-name">Nombre *</Label>
 
             <Input
+              id="category-name"
               required
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
@@ -117,9 +118,10 @@ export default function CategoryFormDialog({
           </div>
 
           <div>
-            <Label>Slug *</Label>
+            <Label htmlFor="category-slug">Dirección en la tienda (slug) *</Label>
 
             <Input
+              id="category-slug"
               required
               value={form.slug}
               onChange={(e) => set("slug", e.target.value)}
@@ -128,9 +130,10 @@ export default function CategoryFormDialog({
           </div>
 
           <div>
-            <Label>Descripción</Label>
+            <Label htmlFor="category-description">Descripción</Label>
 
             <Textarea
+              id="category-description"
               value={form.description}
               onChange={(e) => set("description", e.target.value)}
               className="mt-1.5"
@@ -139,9 +142,10 @@ export default function CategoryFormDialog({
           </div>
 
           <div>
-            <Label>URL de imagen</Label>
+            <Label htmlFor="category-image-url">URL de imagen</Label>
 
             <Input
+              id="category-image-url"
               value={form.image_url}
               onChange={(e) => set("image_url", e.target.value)}
               className="mt-1.5"
@@ -150,9 +154,10 @@ export default function CategoryFormDialog({
           </div>
 
           <div>
-            <Label>Orden de visualización</Label>
+            <Label htmlFor="category-display-order">Orden de visualización</Label>
 
             <Input
+              id="category-display-order"
               type="number"
               min="0"
               value={form.display_order}

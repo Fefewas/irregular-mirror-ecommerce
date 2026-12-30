@@ -8,6 +8,8 @@ type EmailConfig = {
   user: string | undefined;
   pass: string | undefined;
   from: string | undefined;
+  /** Recibe los avisos de venta. Vacío = no se envían. */
+  adminRecipient: string | undefined;
 };
 
 class EmailConfigurationError extends Error {
@@ -114,10 +116,13 @@ export class EmailService implements PaymentNotifier {
   async sendOrderShipped(order: OrderRow): Promise<void> {
     const name = escapeHtml(order.customer_name);
     const orderNumber = escapeHtml(order.order_number);
+    const { carrier, tracking_number: tracking } = order;
     const html = `
       <h2>Pedido enviado</h2>
       <p>Hola ${name},</p>
       <p>Tu pedido <strong>${orderNumber}</strong> ha sido enviado.</p>
+      ${carrier ? `<p>Transportadora: <strong>${escapeHtml(carrier)}</strong></p>` : ""}
+      ${tracking ? `<p>Número de guía: <strong>${escapeHtml(tracking)}</strong></p>` : ""}
       <p>Pronto lo recibirás.</p>
     `;
 
@@ -126,5 +131,30 @@ export class EmailService implements PaymentNotifier {
       `Pedido enviado - ${order.order_number}`,
       html,
     );
+  }
+  async sendSaleAlert(order: OrderRow): Promise<void> {
+    const to = this.config.adminRecipient?.trim();
+    if (!to) return;
+
+    const items = order.items
+      .map(
+        (item) => `<li>${item.quantity} × ${escapeHtml(item.product_name)}</li>`,
+      )
+      .join("");
+    const destination = [order.shipping_city, order.shipping_department]
+      .filter((part) => part !== null)
+      .map(escapeHtml)
+      .join(", ");
+    const html = `
+      <h2>Venta nueva</h2>
+      <p>Se aprobó el pago del pedido <strong>${escapeHtml(order.order_number)}</strong>.</p>
+      ${order.stock_shortage ? "<p><strong>No había inventario suficiente.</strong> Confírmalo con el cliente antes de enviarlo.</p>" : ""}
+      <ul>${items}</ul>
+      <p>Total: <strong>$${order.total.toLocaleString("es-CO")} COP</strong></p>
+      <p>Destino: ${destination}</p>
+      <p>Cliente: ${escapeHtml(order.customer_name)}</p>
+    `;
+
+    await this.sendEmail(to, `Venta nueva - ${order.order_number}`, html);
   }
 }

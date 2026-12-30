@@ -57,7 +57,7 @@ CORS solo acepta los orígenes de `FRONTEND_URL`, separados por comas (por defec
 
 ### Pagos Wompi y notificaciones
 
-Para crear pedidos con firma de checkout configura `WOMPI_PUBLIC_KEY` y `WOMPI_INTEGRITY_KEY`. El webhook también requiere `WOMPI_BASE_URL`, `WOMPI_PRIVATE_KEY` y `WOMPI_EVENTS_KEY`. Configura las credenciales SMTP `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` y `EMAIL_FROM` para enviar notificaciones.
+Para crear pedidos con firma de checkout configura `WOMPI_PUBLIC_KEY` y `WOMPI_INTEGRITY_KEY`. El webhook también requiere `WOMPI_BASE_URL`, `WOMPI_PRIVATE_KEY` y `WOMPI_EVENTS_KEY`. Configura las credenciales SMTP `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` y `EMAIL_FROM` para enviar notificaciones, y `ADMIN_NOTIFICATION_EMAIL` para recibir un aviso por cada venta pagada (vacío = sin avisos). Comprueba que el servidor permita salida SMTP.
 
 El checkout redirige al [Web Checkout de Wompi](https://docs.wompi.co/docs/colombia/widget-checkout-web/) y Wompi devuelve al cliente a `/pago/resultado?id=…`, que consulta `GET /api/payments/transactions/:id`. Esa página solo informa: el pedido lo actualiza el webhook. El servidor que aloje el frontend debe servir `index.html` en esa ruta.
 
@@ -65,9 +65,18 @@ Para probar usa las llaves de sandbox (`pub_test_`, `prv_test_`, `test_events_`,
 
 Antes de desplegar esta versión, ejecuta en el SQL Editor de Supabase, en este orden, `api/database/migrations/20261227_payment_email_outbox.sql`, `20261228_stock_on_payment.sql`, `20261229_stock_on_status.sql`, `20261230_shipping_and_consent.sql` y `20261231_shipping_formula.sql`.
 
+`20261231_order_fulfillment.sql` (guía, notas y avisos) va al revés: ejecútala **después** de que la API nueva esté publicada, porque la anterior enviaría «pago aprobado» por cada aviso nuevo. Entre ambos pasos no marques pedidos como enviados ni guardes guías o notas.
+
 El inventario se descuenta una sola vez cuando el pedido se confirma: pago aprobado, o cambio manual a «pagado», «enviado» o «entregado». Si no alcanza, el pedido se guarda igual, el stock queda en 0 y el panel lo marca «Sin stock suficiente». Cancelar repone lo descontado, salvo que el pedido ya estuviera enviado o entregado (en ese caso ajusta el stock a mano). Los pedidos confirmados antes de `20261229_stock_on_status.sql` no descuentan ni reponen. `api/database/tests/run.sh` prueba esta lógica en un Postgres desechable (requiere Docker).
 
  El webhook usa la ruta existente `POST /api/wehooks/wompi`; conserva esa URL al configurarla en Wompi. Las notificaciones se guardan en una outbox y se reintentan con espera incremental. La entrega es al menos una vez: si el proceso cae después de que SMTP acepte el mensaje y antes de marcarlo enviado, el correo podría duplicarse.
+
+### Despacho de pedidos
+
+En `/admin/pedidos` cada pedido muestra su siguiente paso. Al pasar a «enviado» el cliente recibe **un solo** correo con la transportadora y la guía; corregirlas después no lo repite. Si el estado se corrige antes de que salga, se descarta, también si estaba en un reintento. Los pedidos enviados antes de la migración no generan correo.
+
+- `PATCH /api/orders/:id/status`: administrador, recibe `{ status }` y, solo con `"enviado"`, también `carrier` y `tracking_number` (`null` borra el anterior).
+- `PATCH /api/orders/:id`: administrador, recibe al menos uno de `carrier`, `tracking_number` y `admin_notes`; `null` borra el dato y lo omitido no se toca.
 
 ### Envíos
 

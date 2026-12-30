@@ -7,7 +7,10 @@ import productFields = require("./productFields");
 const productUpdateSchema: ObjectSchema<ProductUpdate> =
   Joi.object<ProductUpdate>({
     ...productFields,
+    // Al editar se puede enviar solo lo que cambia.
+    name: Joi.string(),
+    price: Joi.number().positive(),
     expected_stock: Joi.number().integer().min(0),
-  }).and("stock", "expected_stock");
+  }).and("stock", "expected_stock").min(1);
 
 export = productUpdateSchema;

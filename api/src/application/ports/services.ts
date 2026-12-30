@@ -30,4 +30,7 @@ export interface PaymentGateway {
 
 export interface PaymentNotifier {
   sendPaymentApproved(order: OrderRow): Promise<void>;
+  sendOrderShipped(order: OrderRow): Promise<void>;
+  /** Avisa al administrador. Sin destinatario configurado no hace nada. */
+  sendSaleAlert(order: OrderRow): Promise<void>;
 }

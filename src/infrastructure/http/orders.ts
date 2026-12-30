@@ -3,6 +3,8 @@ import type {
   CreateOrderInput,
   CreateOrderResult,
   Order,
+  OrderDetailsInput,
+  OrderShipment,
   OrderStatus,
 } from "../../domain/order";
 import type { ApiResponse } from "./apiResponse";
@@ -22,11 +24,19 @@ export const orderGateway: OrderGateway = {
     }).then((response) => response.data);
   },
 
-  updateStatus(id: string, status: OrderStatus) {
+  updateStatus(id: string, status: OrderStatus, shipment?: OrderShipment) {
     return apiFetch<ApiResponse<Order>>(`/orders/${id}/status`, {
       method: "PATCH",
       auth: true,
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, ...shipment }),
+    }).then((response) => response.data);
+  },
+
+  updateDetails(id: string, details: OrderDetailsInput) {
+    return apiFetch<ApiResponse<Order>>(`/orders/${id}`, {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify(details),
     }).then((response) => response.data);
   },
 };

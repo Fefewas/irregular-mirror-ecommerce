@@ -35,7 +35,7 @@ describe("formularios del catálogo", () => {
     const user = userEvent.setup();
     const [name] = screen.getAllByRole("textbox");
     await user.type(name, "Espejo Ñandú");
-    await user.type(screen.getAllByRole("spinbutton")[0], "1000");
+    await user.type(screen.getByLabelText("Precio (COP) *"), "1000");
     await user.click(screen.getByRole("button", { name: "Crear producto" }));
 
     expect(onSave).toHaveBeenCalledWith(
@@ -105,7 +105,7 @@ describe("caja para envío", () => {
     );
     const user = userEvent.setup();
     await user.type(screen.getAllByRole("textbox")[0], "Espejo");
-    await user.type(screen.getAllByRole("spinbutton")[0], "1000");
+    await user.type(screen.getByLabelText("Precio (COP) *"), "1000");
     for (const [label, value] of Object.entries(values)) {
       await user.type(screen.getByLabelText(label), value);
     }
@@ -158,7 +158,7 @@ describe("stock al editar un producto", () => {
     );
     const user = userEvent.setup();
     if (newStock !== undefined) {
-      const stock = screen.getAllByRole("spinbutton")[2];
+      const stock = screen.getByLabelText("Stock");
       await user.clear(stock);
       await user.type(stock, newStock);
     }

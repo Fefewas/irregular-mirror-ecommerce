@@ -12,7 +12,7 @@ import {
 } from "../ui/dialog";
 import { Button } from "../ui/button";
 import CategoryFormDialog from "./CategoryFormDialog";
-import DeleteConfirmDialog from "./DeleteConfirmDialog";
+import ConfirmDialog from "./ConfirmDialog";
 import { errorMessage } from "../../lib/errorMessage";
 import { useServices } from "../../services";
 import type { Category, CategoryInput, Product } from "../../../domain/catalog";
@@ -196,7 +196,7 @@ export default function CategoriesDialog({
           onCloseAutoFocus={restoreFocus}
         />
 
-        <DeleteConfirmDialog
+        <ConfirmDialog
           open={Boolean(deleting)}
           onOpenChange={(open) => {
             if (!open) setDeleting(null);

@@ -12,7 +12,9 @@ import {
   type CreateOrderInput,
   type CreateOrderResult,
   type OrderRow,
+  type OrderShipment,
   type OrderStatus,
+  type UpdateOrderDetailsInput,
 } from "../domain/order";
 import { assertExpectedShippingCost } from "../domain/shipping";
 import type { OrderRepository, ProductRepository } from "./ports/repositories";
@@ -120,10 +122,21 @@ export class OrderService {
     };
   }
 
-  async updateStatus(id: string, status: OrderStatus): Promise<OrderRow> {
-    const order = await this.orders.findById(id);
-    if (!order) throw orderNotFound();
-    return this.orders.updateStatus(id, status);
+  async updateStatus(
+    id: string,
+    status: OrderStatus,
+    shipment: OrderShipment = {},
+  ): Promise<OrderRow> {
+    await this.getById(id);
+    return this.orders.updateStatus(id, status, shipment);
+  }
+
+  async updateDetails(
+    id: string,
+    details: UpdateOrderDetailsInput,
+  ): Promise<OrderRow> {
+    await this.getById(id);
+    return this.orders.updateDetails(id, details);
   }
 
   private async findProducts(

@@ -38,7 +38,7 @@ Recorre cada parte de la pantalla y confirma, leyendo el código o viéndola, qu
 |---|---|---|
 | Lista o tabla | **carga**, **vacío**, **error**, con datos, textos largos | `isLoading` e `isError` de React Query; `ui/skeleton` |
 | Formulario | **foco**, **error de validación**, **enviando**, guardado, **error del servidor** | `errorMessage()`; toasts de `sonner`; botón desactivado mientras envía |
-| Acción suelta | **foco**, desactivada, **en curso**, **falla**, confirmación | `useMutation`; `DeleteConfirmDialog` |
+| Acción suelta | **foco**, desactivada, **en curso**, **falla**, confirmación | `useMutation`; `ConfirmDialog` |
 | Página | **320 px**, escritorio, sin sesión | paso 3; `AdminRoute` |
 
 - **Vacío:** diga por qué y qué hacer. «Sin resultados para este filtro» no es lo mismo que «Aún no hay productos».

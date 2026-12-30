@@ -5,7 +5,9 @@ import type { Database } from "./database.types";
 import type {
   OrderPaymentUpdate,
   OrderRow,
+  OrderShipment,
   OrderStatus,
+  UpdateOrderDetailsInput,
 } from "../../domain/order";
 
 export class SupabaseOrderRepository
@@ -47,7 +49,18 @@ export class SupabaseOrderRepository
     return data[0]?.applied ?? false;
   }
 
-  async updateStatus(id: string, status: OrderStatus): Promise<OrderRow> {
-    return this.update(id, { status });
+  async updateStatus(
+    id: string,
+    status: OrderStatus,
+    shipment: OrderShipment,
+  ): Promise<OrderRow> {
+    return this.update(id, { ...shipment, status });
+  }
+
+  async updateDetails(
+    id: string,
+    details: UpdateOrderDetailsInput,
+  ): Promise<OrderRow> {
+    return this.update(id, details);
   }
 }

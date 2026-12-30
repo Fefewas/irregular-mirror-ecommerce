@@ -57,7 +57,7 @@ export const productGateway: ProductGateway = {
     }).then((response) => response.data);
   },
 
-  update(id: string, data: ProductInput) {
+  update(id: string, data: Partial<ProductInput>) {
     return apiFetch<ApiResponse<Product>>(`/products/${id}`, {
       method: "PUT",
       auth: true,
